@@ -1,8 +1,12 @@
 import api from "./api";
 
+// The free backend sleeps when idle and needs about a minute to wake up.
+// Giving up sooner shows an error even though the account gets created.
+const AUTH_TIMEOUT = { timeout: 90000 };
+
 export const signup = async (userData) => {
   try {
-    const response = await api.post("/api/auth/signup", userData);
+    const response = await api.post("/api/auth/signup", userData, AUTH_TIMEOUT);
     return response.data;
   } catch (error) {
     throw error;
@@ -11,22 +15,34 @@ export const signup = async (userData) => {
 
 export const verifyEmailCode = async (email, code) => {
   try {
-    const response = await api.post("/api/auth/verify-email", {
-      email,
-      code,
-    });
+    const response = await api.post(
+      "/api/auth/verify-email",
+      { email, code },
+      AUTH_TIMEOUT,
+    );
     return response.data;
   } catch (error) {
     throw error;
   }
 };
 
+/** Email a new code. Returns a session instead if already verified. */
+export const resendVerification = async (email, password) => {
+  const response = await api.post(
+    "/api/auth/resend-verification",
+    { email, password },
+    AUTH_TIMEOUT,
+  );
+  return response.data;
+};
+
 export const signin = async (email, password) => {
   try {
-    const response = await api.post("/api/auth/signin", {
-      email,
-      password,
-    });
+    const response = await api.post(
+      "/api/auth/signin",
+      { email, password },
+      AUTH_TIMEOUT,
+    );
     return response.data;
   } catch (error) {
     throw error;
@@ -85,5 +101,3 @@ export const deleteAccount = async (email) => {
     throw error.response?.data || { message: "Network Error" };
   }
 };
-
-

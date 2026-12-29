@@ -1,15 +1,12 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-  signup,
-  verifyEmailCode,
-  signin,
-  saveSession,
-} from "../services/authService";
+import { signup, saveSession } from "../services/authService";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import Label from "../components/ui/Label";
 import CustomLoader from "../components/ui/CustomLoader";
+import VerifyAccountDialog from "../components/auth/VerifyAccountDialog";
+import VerifyEmailForm from "../components/auth/VerifyEmailForm";
 import zxcvbn from "zxcvbn";
 import {
   BookOpen,
@@ -35,8 +32,7 @@ function SignUp() {
   const [email, setEmail] = useState(location.state?.email || "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [verificationCode, setVerificationCode] = useState(Array(6).fill(""));
-  const verificationInputRefs = useRef([]);
+  const [showVerifyDialog, setShowVerifyDialog] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState(0);
 
   // Error handling
@@ -48,36 +44,8 @@ function SignUp() {
   }, [step]);
 
   useEffect(() => {
-    if (step === 2) {
-      verificationInputRefs.current[0]?.focus();
-    }
-  }, [step]);
-
-  useEffect(() => {
     setPasswordStrength(zxcvbn(password).score);
   }, [password]);
-
-  const handleVerificationCodeChange = (index, value) => {
-    const newCode = [...verificationCode];
-    newCode[index] = value;
-    setVerificationCode(newCode);
-
-    if (value && index < 5) {
-      verificationInputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleVerificationCodePaste = (e) => {
-    e.preventDefault();
-    const pastedData = e.clipboardData.getData("text");
-    const pastedCode = pastedData.slice(0, 6).split("");
-    const newCode = [...verificationCode];
-    pastedCode.forEach((digit, index) => {
-      if (index < 6) newCode[index] = digit;
-    });
-    setVerificationCode(newCode);
-    verificationInputRefs.current[pastedCode.length - 1]?.focus();
-  };
 
   // Handle submit
   const handleSubmit = async (e) => {
@@ -108,43 +76,24 @@ function SignUp() {
 
     try {
       // Call the signup API
-      await signup(userData);
-      setStep(2);
-    } catch (err) {
-      setError(err.message || "Signup failed");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleVerification = async (e) => {
-    e.preventDefault();
-    setIsLoading(true);
-
-    try {
-      // Call the verify email API
-      await verifyEmailCode(email, verificationCode.join(""));
-    } catch (err) {
-      setError(err.message || "Verification failed");
-      setIsLoading(false);
-      return;
-    }
-
-    // Sign the new account in right away. PrivateRoute sends accounts
-    // without a finished profile to profile setup, then on to /home.
-    try {
-      const data = await signin(email, password);
+      const data = await signup(userData);
       if (data?.jwt_token) {
+        // They already had a verified account with this password. PrivateRoute
+        // sends them to profile setup first if that isn't finished.
         saveSession(data);
         navigate("/home", { replace: true });
         return;
       }
+      setStep(2);
     } catch (err) {
-      console.error("Automatic sign-in after sign-up failed:", err);
+      if (err.code === "email_not_verified") {
+        setShowVerifyDialog(true);
+      } else {
+        setError(err.message || "Signup failed");
+      }
+    } finally {
+      setIsLoading(false);
     }
-    // Fall back to the "account created, please sign in" screen.
-    setStep(3);
-    setIsLoading(false);
   };
 
   const getPasswordStrengthClass = () => {
@@ -356,62 +305,19 @@ function SignUp() {
             </div>
           </form>
         )}
+        <VerifyAccountDialog
+          open={showVerifyDialog}
+          onOpenChange={setShowVerifyDialog}
+          email={email}
+          password={password}
+          onCodeSent={() => setStep(2)}
+        />
         {step === 2 && (
-          <form className="mt-8 space-y-6" onSubmit={handleVerification}>
-            <div className="rounded-2xl bg-white shadow-xl p-8 space-y-6">
-              <p className="text-center text-sm text-gray-600 mb-4">
-                We&apos;ve sent a verification code to {email}. Please enter it
-                below.
-              </p>
-              <div className="space-y-1">
-                <Label
-                  htmlFor="verification-code"
-                  className="block text-sm font-medium text-gray-700"
-                >
-                  Verification Code
-                </Label>
-                <div
-                  className="flex justify-between mt-1"
-                  onPaste={handleVerificationCodePaste}
-                >
-                  {verificationCode.map((digit, index) => (
-                    <Input
-                      key={index}
-                      ref={(el) => {
-                        verificationInputRefs.current[index] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) =>
-                        handleVerificationCodeChange(index, e.target.value)
-                      }
-                      className="w-12 h-12 text-center text-2xl border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div>
-              <Button
-                type="submit"
-                className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200"
-              >
-                {isLoading ? (
-                  <>
-                    <CustomLoader />
-                    <span className="ml-2">Verifying...</span>
-                  </>
-                ) : (
-                  <>
-                    Verify Email
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
+          <VerifyEmailForm
+            email={email}
+            password={password}
+            onSignInFailed={() => setStep(3)}
+          />
         )}
         {step === 3 && (
           <div className="mt-8 space-y-6">

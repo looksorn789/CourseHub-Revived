@@ -1,5 +1,6 @@
 import logging
 import random
+import re
 import string
 import datetime
 
@@ -8,6 +9,7 @@ from utils.cache import user_ids as user_id_cache
 from flask_bcrypt import generate_password_hash
 import boto3
 from botocore.exceptions import ClientError
+from gotrue.errors import AuthApiError
 import requests
 
 from pymongo.errors import PyMongoError
@@ -18,12 +20,59 @@ from itsdangerous import URLSafeTimedSerializer
 
 auth_bp = Blueprint("auth_bp", __name__)
 
+CODE_LIFETIME = datetime.timedelta(minutes=10)
+# Asking again sooner than this doesn't send another email.
+CODE_RESEND_DELAY = datetime.timedelta(seconds=60)
+
+
+def _clean_email(data):
+    """Emails are stored in lowercase, so look them up that way too."""
+    return (data.get("email") or "").strip().lower()
+
+
+def _new_verification_code():
+    code = "".join(random.choices(string.digits, k=6))
+    return code, datetime.datetime.utcnow() + CODE_LIFETIME
+
+
+def _authenticate(user, email, password):
+    """Check the password with Supabase. Returns (outcome, body).
+
+    Outcomes: "ok" (body is the session), "unverified" (right password, email
+    not confirmed yet), "invalid" (wrong password) and "error". Supabase checks
+    the password first, so "unverified" is only ever told to the owner.
+    """
+    try:
+        response = current_app.supabase.auth.sign_in_with_password(
+            {"email": email, "password": password}
+        )
+        return "ok", {
+            "jwt_token": response.session.access_token,
+            "user_id": str(user["_id"]),
+            "username": user["username"],
+            "email": user["email"],
+            "profile_completed": user.get("profile_completed", False),
+        }
+    except AuthApiError as e:
+        if e.status == 400:
+            if e.code == "email_not_confirmed" or "not confirmed" in e.message.lower():
+                return "unverified", {
+                    "code": "email_not_verified",
+                    "message": "Please verify your email to continue.",
+                }
+            return "invalid", {"message": "Incorrect email or password."}
+        print(f"Error in sign-in process: {e}")
+        return "error", {"message": str(e)}
+    except Exception as e:
+        print(f"Error in sign-in process: {e}")
+        return "error", {"message": str(e)}
+
 
 @auth_bp.route("/signup", methods=["POST"])
 def signup():
     data = request.get_json()
     username = data.get("username")
-    email = data.get("email")
+    email = _clean_email(data)
     password = data.get("password")
     first_name = data.get("first_name")
     last_name = data.get("last_name")
@@ -34,14 +83,42 @@ def signup():
     user_model = UserModel(current_app.db, current_app.supabase)
 
     # Check if user already exists in MongoDB
-    if user_model.find_by_email(email):
-        return jsonify({"message": "User already exists"}), 409
+    existing_user = user_model.find_by_email(email)
+    if existing_user:
+        # Same email and password: carry on with the account they already have.
+        outcome, body = _authenticate(existing_user, email, password)
+        if outcome == "ok":
+            return jsonify(body), 200
+        if outcome == "unverified":
+            return jsonify(body), 403
+        if outcome == "error":
+            return jsonify(body), 500
+        return (
+            jsonify(
+                {
+                    "message": "An account with this email already exists. "
+                    "Sign in or reset your password."
+                }
+            ),
+            409,
+        )
 
-    # Generate a verification code
-    verification_code = "".join(random.choices(string.digits, k=6))
-    verification_code_expiry = datetime.datetime.utcnow() + datetime.timedelta(
-        minutes=10
-    )
+    # Check before creating the Supabase login: failing after that would leave
+    # a login without a user, and the email could never sign up again.
+    if not re.match(UserModel.EMAIL_PATTERN, email):
+        return jsonify({"message": "Invalid email format"}), 400
+    if not re.match(UserModel.USERNAME_PATTERN, username):
+        return (
+            jsonify(
+                {
+                    "message": "Username must be 3-20 characters: letters, "
+                    "numbers and underscores only"
+                }
+            ),
+            400,
+        )
+
+    verification_code, verification_code_expiry = _new_verification_code()
 
     # Send verification code via Amazon SES
     if not send_verification_email(email, verification_code):
@@ -161,7 +238,7 @@ def send_verification_email(email, code):
 @auth_bp.route("/verify-email", methods=["POST"])
 def verify_email():
     data = request.get_json()
-    email = data.get("email")
+    email = _clean_email(data)
     code = data.get("code")
 
     if not all([email, code]):
@@ -251,10 +328,58 @@ def verify_email():
     return jsonify({"message": "Email verified successfully"}), 200
 
 
+@auth_bp.route("/resend-verification", methods=["POST"])
+def resend_verification():
+    """Email a new code. Needs the password so nobody can spam someone else."""
+    data = request.get_json()
+    email = _clean_email(data)
+    password = data.get("password")
+
+    if not all([email, password]):
+        return jsonify({"message": "Email and password are required"}), 400
+
+    # Not find_by_email: it leaves out the code and turns _id into a string.
+    users = current_app.db["users"]
+    user = users.find_one({"email": email})
+    if not user:
+        return jsonify({"message": "User not found"}), 404
+
+    outcome, body = _authenticate(user, email, password)
+    if outcome == "ok":  # already verified: just sign them in
+        return jsonify(body), 200
+    if outcome == "invalid":
+        return jsonify(body), 403
+    if outcome == "error":
+        return jsonify(body), 500
+
+    old_expiry = user.get("verification_code_expiry")
+    if (
+        user.get("verification_code")
+        and old_expiry
+        and old_expiry - datetime.datetime.utcnow() > CODE_LIFETIME - CODE_RESEND_DELAY
+    ):
+        return jsonify({"message": "We just sent you a code. Check your email."}), 200
+
+    code, expiry = _new_verification_code()
+    if not send_verification_email(email, code):
+        return jsonify({"message": "Failed to send verification email"}), 500
+    users.update_one(
+        {"_id": user["_id"]},
+        {
+            "$set": {
+                "verified": False,
+                "verification_code": code,
+                "verification_code_expiry": expiry,
+            }
+        },
+    )
+    return jsonify({"message": "Verification code sent"}), 200
+
+
 @auth_bp.route("/signin", methods=["POST"])
 def signin():
     data = request.get_json()
-    email = data.get("email")
+    email = _clean_email(data)
     password = data.get("password")
 
     if not all([email, password]):
@@ -267,35 +392,9 @@ def signin():
     if not user:
         return jsonify({"message": "User not found"}), 404
 
-    # Authenticate with Supabase
-    try:
-        response = current_app.supabase.auth.sign_in_with_password(
-            {"email": email, "password": password}
-        )
-
-        if response.user is None:
-            return jsonify({"message": response.error.message}), 401
-
-        jwt_token = response.session.access_token
-
-        return (
-            jsonify(
-                {
-                    "jwt_token": jwt_token,
-                    "user_id": str(user["_id"]),
-                    "username": user["username"],
-                    "email": user["email"],
-                    "profile_completed": user.get(
-                        "profile_completed", False
-                    ),  # Include profile_completed
-                }
-            ),
-            200,
-        )
-
-    except Exception as e:
-        print(f"Error in sign-in process: {e}")
-        return jsonify({"message": str(e)}), 500
+    outcome, body = _authenticate(user, email, password)
+    status = {"ok": 200, "unverified": 403, "invalid": 401}.get(outcome, 500)
+    return jsonify(body), status
 
 
 def generate_reset_token(email):
@@ -316,7 +415,7 @@ def verify_reset_token(token, expiration=3600):
 @auth_bp.route("/request-reset-password", methods=["POST"])
 def request_reset_password():
     data = request.get_json()
-    email = data.get("email")
+    email = _clean_email(data)
 
     if not email:
         return jsonify({"message": "Email is required"}), 400
