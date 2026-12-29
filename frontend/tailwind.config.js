@@ -1,3 +1,37 @@
+const colors = require("tailwindcss/colors");
+const palette = require("./darkPalette");
+
+// "#242629" -> "36 38 41", the form Tailwind needs for bg-white/80 and the like.
+const rgb = (hex) => {
+  const h = hex.length === 4 ? hex.replace(/[^#]/g, "$&$&") : hex;
+  return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(" ");
+};
+
+// Turns one group of darkPalette into theme colors backed by CSS variables.
+const lightVars = {};
+const darkVars = {};
+const themed = (group) => {
+  const add = (name, light, dark) => {
+    const key = `--${group}-${name}`;
+    lightVars[key] = rgb(light);
+    darkVars[key] = rgb(dark);
+    return `rgb(var(${key}) / <alpha-value>)`;
+  };
+  return Object.fromEntries(
+    Object.entries(palette[group]).map(([name, value]) => [
+      name,
+      typeof value === "string"
+        ? add(name, colors[name], value)
+        : Object.fromEntries(
+            Object.entries(value).map(([shade, dark]) => [shade, add(`${name}-${shade}`, colors[name][shade], dark)]),
+          ),
+    ]),
+  );
+};
+const bg = themed("bg");
+const text = themed("text");
+const line = themed("line");
+
 module.exports = {
   darkMode: ["class"],
   content: [
@@ -5,7 +39,18 @@ module.exports = {
   ],
   theme: {
     extend: {
+      backgroundColor: bg,
+      gradientColorStops: bg,
+      textColor: text,
+      placeholderColor: text,
+      borderColor: line,
+      ringColor: line,
+      ringOffsetColor: { DEFAULT: "rgb(var(--bg-white))" },
       colors: {
+        // The page behind the cards.
+        page: 'rgb(var(--page) / <alpha-value>)',
+        // White that stays white in dark mode, for use on photos and green.
+        snow: 'rgb(var(--snow) / <alpha-value>)',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         'dark-green': 'rgb(48, 87, 57)',
@@ -77,5 +122,8 @@ module.exports = {
   		}
   	}
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    ({ addBase }) => addBase({ ":root": lightVars, ".dark": darkVars }),
+  ],
 };

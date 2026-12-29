@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Button from "../ui/Button";
-import { Check, Pencil, X, ImagePlus } from "lucide-react";
-import { User, Calendar as CalendarIcon, GraduationCap, Award, Users, BookOpen, Star } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
+import { Calendar as CalendarIcon, GraduationCap, Award, Users, BookOpen, Star } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/Card";
-import { Avatar, AvatarImage, AvatarFallback } from "../ui/Avatar";
 import Input from "../ui/Input";
 import Label from "../ui/Label";
 import Textarea from "../ui/Textarea";
@@ -15,6 +14,8 @@ import { cn } from "../../lib/utils";
 import { avatarDataUrl, DEFAULT_AVATAR_STYLE } from "../../utils/avatarUtils";
 import { GRAD_FROM_YEAR, GRAD_TO_YEAR, graduationStatus } from "../../utils/graduation";
 import AvatarPicker from "../Profile/AvatarPicker";
+import ResetPasswordDialog from "./ResetPasswordDialog";
+import DeleteAccountDialog from "./DeleteAccountDialog";
 import { getUserProfile, saveUserProfile } from "../../services/profileService";
 
 function UserProfile() {
@@ -42,9 +43,10 @@ function UserProfile() {
   const [error, setError] = useState(null);
   // avatarConfig: what's picked right now; savedAvatar: what's in the database
   // (restored on Cancel).
+  // The account's email as stored, not what's being typed in the form.
+  const [savedEmail, setSavedEmail] = useState('');
   const [avatarConfig, setAvatarConfig] = useState(null);
   const [savedAvatar, setSavedAvatar] = useState({ config: null, url: null });
-  const fileInputRef = useRef(null);
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -78,6 +80,7 @@ function UserProfile() {
           }
   
           setUserData(normalizedData);
+          setSavedEmail(data.email || '');
         } else {
           setError(error || 'Failed to load user data.');
         }
@@ -130,6 +133,7 @@ function UserProfile() {
         const savedUrl = avatarDataUrl(savedConfig, userData.username);
         setAvatarConfig(savedConfig);
         setSavedAvatar({ config: savedConfig, url: savedUrl });
+        setSavedEmail(userData.profile.email);
         setUserData((prev) => ({
           ...prev,
           profile: {
@@ -187,38 +191,33 @@ function UserProfile() {
     }));
   };
 
-  const handleAvatarChange = (e) => {
-    const file = e.target.files ? e.target.files[0] : null;
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        // Uploaded photos aren't stored yet; this only previews it.
-        handleChange('avatar', reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   const handleAvatarSelect = ({ style, seed, url }) => {
     setAvatarConfig({ style, seed });
     setUserData((prev) => ({ ...prev, profile: { ...prev.profile, avatar: url } }));
+    setIsEditing(true); // shows Save / Cancel
   };
+
+  const avatarChanged =
+    avatarConfig?.style !== savedAvatar.config?.style || avatarConfig?.seed !== savedAvatar.config?.seed;
 
   if (isLoading) return <div>Loading...</div>;
   if (error) return <div className="text-red-500">Error: {error}</div>;
 
   return (
-    <div className="w-full px-4">
+    <div className="w-full">
       <div className="space-y-6">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Your Profile</h1>
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Your Profile</h1>
           {!isEditing ? (
-            <Button onClick={handleEdit} className="flex items-center bg-green-600 hover:bg-green-700 text-white">
-              <Pencil className="mr-2 h-4 w-4" />
-              Edit Profile
-            </Button>
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              <ResetPasswordDialog email={savedEmail} />
+              <Button onClick={handleEdit} className="flex items-center bg-green-600 hover:bg-green-700 text-white">
+                <Pencil className="mr-2 h-4 w-4" />
+                Edit Profile
+              </Button>
+            </div>
           ) : (
-            <div className="space-x-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
               <Button onClick={handleSave} className="bg-green-600 hover:bg-green-700 text-white">
                 <Check className="mr-2 h-4 w-4" />
                 Save
@@ -236,48 +235,17 @@ function UserProfile() {
             <CardTitle>Personal Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-              <div className="flex-shrink-0">
-                <div className="relative group">
-                <Avatar className={cn(
-                  "w-32 h-32 transition-all duration-300 ease-in-out",
-                  userData.profile?.avatar && "ring-4 ring-green-500 ring-offset-4"
-                )}>
-                  {userData.profile?.avatar ? (
-                    <AvatarImage src={userData.profile.avatar} alt="Profile picture" />
-                  ) : (
-                    <AvatarFallback>
-                      {userData.profile.firstName.charAt(0)}
-                      {userData.profile.lastName.charAt(0)}
-                    </AvatarFallback>
-                  )}
-                    {isEditing && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-50 opacity-0 group-hover:opacity-100 transition-opacity rounded-full">
-                        <label
-                          htmlFor="avatar-upload"
-                          className="cursor-pointer p-2 bg-green-500 rounded-full transform scale-0 group-hover:scale-100 transition-transform duration-300"
-                        >
-                          <ImagePlus className="w-8 h-8 text-white" />
-                          <span className="sr-only">Upload profile picture</span>
-                        </label>
-                        <input
-                          id="avatar-upload"
-                          type="file"
-                          className="hidden"
-                          onChange={handleAvatarChange}
-                          accept="image/*"
-                          ref={fileInputRef}
-                        />
-                      </div>
-                    )}
-                  </Avatar>
-                </div>
-              </div>
-              {isEditing && (
-                <div className="w-full min-w-0 flex-grow">
-                  <p className="text-sm text-gray-500 mb-4">Upload a photo or choose an avatar</p>
-                  <AvatarPicker value={avatarConfig} onSelect={handleAvatarSelect} />
-                </div>
+            <div className="flex flex-col items-center gap-3 py-2">
+              <AvatarPicker
+                value={avatarConfig}
+                url={userData.profile?.avatar}
+                fallback={`${userData.profile.firstName.charAt(0)}${userData.profile.lastName.charAt(0)}`}
+                onSelect={handleAvatarSelect}
+              />
+              {avatarChanged && (
+                <p role="status" className="text-center text-sm font-medium text-amber-700">
+                  Looking good! Press Save to keep your new avatar.
+                </p>
               )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -642,6 +610,7 @@ function UserProfile() {
             </Accordion.Root>
             </CardContent>
           </Card>
+          <DeleteAccountDialog email={savedEmail} />
         </div>
       </div>
     </div>

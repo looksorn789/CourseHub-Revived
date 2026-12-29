@@ -5,8 +5,12 @@ import string
 import datetime
 
 from flask import Blueprint, request, jsonify, current_app
+from utils.account_deletion import erase_user_data
+from utils.cache import hidden_forums as hidden_forums_cache
+from utils.cache import popular_tags as popular_tags_cache
 from utils.cache import user_ids as user_id_cache
 from flask_bcrypt import generate_password_hash
+from flask_jwt_extended import get_jwt_identity, jwt_required
 import boto3
 from botocore.exceptions import ClientError
 from gotrue.errors import AuthApiError
@@ -543,60 +547,44 @@ def reset_password(token):
     return jsonify({"message": "Password reset successfully"}), 200
 
 @auth_bp.route("/delete_account", methods=["DELETE"])
+@jwt_required()
 def delete_account():
-    user_id_cache.clear()  # forget identity -> user id mappings
+    """Delete the signed-in user's own account and everything in it.
+
+    Who to delete comes only from the access token. The email in the body is
+    just the "type your email to confirm" check.
+    """
     try:
-        # Get the user email from the request
-        data = request.get_json()
-        email = data.get("email")
-
-        if not email:
-            return jsonify({"message": "Email is required"}), 400
-
-        # Find the user in MongoDB
+        supabase_user_id = get_jwt_identity()
         user_model = UserModel(current_app.db, current_app.supabase)
-        user = user_model.find_by_email(email)
-
+        user = user_model.get_user_by_supabase_id(supabase_user_id) if supabase_user_id else None
         if not user:
-            return jsonify({"message": "User not found in MongoDB"}), 404
+            return jsonify({"message": "Account not found"}), 404
 
-        supabase_user_id = user.get("supabase_id")
+        email = _clean_email(request.get_json(silent=True) or {})
+        if not email or email != (user.get("email") or "").strip().lower():
+            return jsonify({"message": "That email doesn't match your account"}), 400
 
-        # Delete user from MongoDB
-        result = user_model.collection.delete_one({"email": email})
-        if result.deleted_count == 0:
-            return jsonify({"message": "Failed to delete user from MongoDB"}), 500
+        # The user document goes last, so if anything fails they can still sign
+        # in (or are still signed in) and try again to finish the job.
+        erase_user_data(current_app.db, str(user["_id"]))
 
-        # Delete user from Supabase
-        try:
-            supabase_url = current_app.config["SUPABASE_URL"]
-            supabase_key = current_app.config["SUPABASE_KEY"]
+        # Email and password. 404 means an earlier try already removed them.
+        supabase_key = current_app.config["SUPABASE_KEY"]
+        response = requests.delete(
+            f"{current_app.config['SUPABASE_URL']}/auth/v1/admin/users/{supabase_user_id}",
+            headers={"apikey": supabase_key, "Authorization": f"Bearer {supabase_key}"},
+            timeout=10,
+        )
+        if not response.ok and response.status_code != 404:
+            logging.error("Supabase account deletion failed: %s %s", response.status_code, response.text)
+            return jsonify({"message": "Couldn't delete your account. Please try again."}), 502
 
-            headers = {
-                "apikey": supabase_key,
-                "Authorization": f"Bearer {supabase_key}",
-                "Content-Type": "application/json",
-            }
-
-            response = requests.delete(
-                f"{supabase_url}/auth/v1/admin/users/{supabase_user_id}",
-                headers=headers,
-                timeout=10,
-            )
-
-            if response.status_code != 204:  # Supabase returns 204 on successful deletion
-                return jsonify({
-                    "message": "Failed to delete user from Supabase",
-                    "details": response.text
-                }), 500
-
-        except Exception as e:
-            return jsonify({
-                "message": "Error deleting user from Supabase",
-                "details": str(e)
-            }), 500
-
+        user_model.collection.delete_one({"supabase_id": str(supabase_user_id)})
+        for cache in (user_id_cache, hidden_forums_cache, popular_tags_cache):
+            cache.clear()
         return jsonify({"message": "Account deleted successfully"}), 200
 
     except Exception as e:
-        return jsonify({"message": "An error occurred", "details": str(e)}), 500
+        logging.error("Error deleting account: %s", str(e))
+        return jsonify({"message": "Couldn't delete your account. Please try again."}), 500

@@ -18,6 +18,8 @@ html {
 
 @layer base {
   :root {
+    --page: 255 255 255;
+    --snow: 255 255 255;
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
@@ -45,26 +47,30 @@ html {
     --radius: 0.5rem;
   }
 
+  /* Dark grey with soft white text. The rest of the palette is in darkPalette.js. */
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
+    color-scheme: dark; /* scrollbars, date pickers, autofill */
+    --page: 27 28 31;
+    --snow: 236 238 239;
+    --background: 216 6% 15%;
+    --foreground: 210 7% 90%;
+    --card: 216 6% 15%;
+    --card-foreground: 210 7% 90%;
+    --popover: 216 6% 17%;
+    --popover-foreground: 210 7% 90%;
+    --primary: 210 6% 84%;
+    --primary-foreground: 216 6% 13%;
+    --secondary: 214 6% 21%;
+    --secondary-foreground: 210 7% 90%;
+    --muted: 214 6% 21%;
+    --muted-foreground: 213 6% 64%;
+    --accent: 214 6% 23%;
+    --accent-foreground: 210 7% 90%;
+    --destructive: 0 45% 50%;
+    --destructive-foreground: 210 7% 95%;
+    --border: 214 6% 25%;
+    --input: 214 6% 30%;
+    --ring: 146 38% 45%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
@@ -79,8 +85,33 @@ html {
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-page text-foreground;
   }
+
+  /* Long links and names wrap instead of making the page wider than a phone. */
+  p,
+  h1,
+  h2,
+  h3,
+  li {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* iOS zooms the page in when a focused field's text is under 16px, and the
+   zoomed page then slides sideways while scrolling. !important beats text-sm. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* The react-toastify messages (react-hot-toast is styled in App.js). */
+:root.dark {
+  --toastify-color-light: rgb(var(--bg-gray-100));
+  --toastify-text-color-light: rgb(var(--text-gray-900));
 }
 
 @keyframes collapse {

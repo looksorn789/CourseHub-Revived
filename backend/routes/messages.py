@@ -3,12 +3,20 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from models.chat import MAX_GROUP_SIZE, MAX_MESSAGE_LENGTH, Chat
 from models.forum import ForumVisibility
 from models.post import Post
 from routes.search import hidden_forum_ids
 from chat_socket import conversation_room, socketio, user_room
+from utils.chat_files import (
+    MAX_ATTACHMENTS,
+    describe,
+    remove_attachments,
+    store_attachment,
+    with_links,
+)
 from utils.helpers import get_user_id, serialize_mongo_doc
 
 messages_bp = Blueprint("messages_bp", __name__)
@@ -158,7 +166,7 @@ def list_messages(conversation_id):
         messages = chat.list_messages(conv["_id"], before, limit)
         return jsonify({
             "success": True,
-            "data": {"messages": serialize_mongo_doc(messages), "has_more": len(messages) == limit},
+            "data": {"messages": serialize_mongo_doc(with_links(messages)), "has_more": len(messages) == limit},
         })
     except (InvalidId, ValueError):
         return jsonify({"success": False, "error": "Invalid paging parameters"}), 400
@@ -182,12 +190,24 @@ def send_message(conversation_id):
             shared_post, error = _shared_post_snapshot(str(data["shared_post_id"]), user_id, conv)
             if error:
                 return jsonify({"success": False, "error": error}), 400
-        if not content and not shared_post:
+        upload_ids = data.get("attachment_ids") or []
+        if not isinstance(upload_ids, list) or len(upload_ids) > MAX_ATTACHMENTS:
+            return jsonify({"success": False, "error": f"Up to {MAX_ATTACHMENTS} attachments per message"}), 400
+        if not content and not shared_post and not upload_ids:
             return jsonify({"success": False, "error": "Message is empty"}), 400
         if len(content) > MAX_MESSAGE_LENGTH:
             return jsonify({"success": False, "error": f"Messages can be up to {MAX_MESSAGE_LENGTH} characters"}), 400
 
-        message = serialize_mongo_doc(chat.add_message(conv, user_id, content, shared_post))
+        attachments = chat.take_uploads(conv["_id"], user_id, upload_ids) if upload_ids else []
+        if attachments is None:
+            return jsonify({"success": False, "error": "Those attachments expired. Please add them again."}), 400
+        saved = chat.add_message(
+            conv, user_id, content,
+            shared_post=shared_post,
+            attachments=attachments,
+            attachments_label=describe(attachments) if attachments else "",
+        )
+        message = serialize_mongo_doc(with_links([saved])[0])
         socketio.emit("message", message, to=conversation_room(conversation_id))
         for member in conv["participants"]:
             socketio.emit("conversation_updated", {"conversation_id": conversation_id}, to=user_room(member))
@@ -195,6 +215,37 @@ def send_message(conversation_id):
     except Exception as e:
         current_app.logger.error(f"Error sending message: {str(e)}")
         return jsonify({"success": False, "error": "Error sending message"}), 500
+
+
+@messages_bp.route("/conversations/<conversation_id>/attachments", methods=["POST"])
+@jwt_required()
+def upload_attachment(conversation_id):
+    """Store one photo or file; its id goes in the next message's attachment_ids.
+
+    Form fields: file, and for photos: preview (smaller copy), width, height.
+    """
+    try:
+        membership = _membership(conversation_id)
+        if membership is None:
+            return _not_found()
+        user_id, chat, conv = membership
+        remove_attachments(chat.take_abandoned_uploads(user_id))
+        attachment, error = store_attachment(
+            str(conv["_id"]),
+            request.files.get("file"),
+            request.files.get("preview"),
+            request.form.get("width"),
+            request.form.get("height"),
+        )
+        if error:
+            return jsonify({"success": False, "error": error}), 400
+        upload_id = chat.add_upload(conv["_id"], user_id, attachment)
+        return jsonify({"success": True, "data": {"id": str(upload_id)}}), 201
+    except RequestEntityTooLarge:
+        return jsonify({"success": False, "error": "That file is too big"}), 400
+    except Exception as e:
+        current_app.logger.error(f"Error uploading attachment: {str(e)}")
+        return jsonify({"success": False, "error": "Error uploading attachment"}), 500
 
 
 @messages_bp.route("/conversations/<conversation_id>/read", methods=["POST"])
@@ -221,6 +272,7 @@ def delete_message(message_id):
         message = Chat(current_app.db).delete_message(message_id, user_id) if user_id else None
         if not message:
             return jsonify({"success": False, "error": "Message not found"}), 404
+        remove_attachments(message.pop("attachments", None))
         payload = serialize_mongo_doc(message)
         socketio.emit("message_deleted", payload, to=conversation_room(payload["conversation_id"]))
         return jsonify({"success": True, "data": payload})

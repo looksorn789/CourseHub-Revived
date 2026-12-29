@@ -91,13 +91,11 @@ export const resetPassword = async (token, password) => {
   }
 };
 
+// Deletes the signed-in account; the email is only a confirmation check.
 export const deleteAccount = async (email) => {
-  try {
-    const response = await api.delete("/api/auth/delete_account", {
-      data: { email }, // Include email in the request payload
-    });
-    return response.data;
-  } catch (error) {
-    throw error.response?.data || { message: "Network Error" };
-  }
+  const response = await api.delete("/api/auth/delete_account", {
+    data: { email },
+    timeout: 120000, // removes everything they ever posted
+  });
+  return response.data;
 };

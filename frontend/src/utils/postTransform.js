@@ -68,6 +68,7 @@ export async function transformPost(post, channelName, channelSlug) {
     forumSlug: channelSlug || post.forum?.slug,
     reactionCounts: post.reaction_counts || {},
     myReaction: post.my_reaction || null,
+    isSaved: Boolean(post.is_saved),
     author: authorFrom(user, post, forumName),
   };
 }

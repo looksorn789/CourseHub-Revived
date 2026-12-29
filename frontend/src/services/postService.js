@@ -91,6 +91,20 @@ class PostService {
     return response.data.data;
   }
 
+  // Bookmarks, private to the signed-in user.
+  static async savePost(postId) {
+    await api.put(`/api/posts/${postId}/save`);
+  }
+
+  static async unsavePost(postId) {
+    await api.delete(`/api/posts/${postId}/save`);
+  }
+
+  static async getSavedPosts(page = 1, perPage = 20) {
+    const response = await api.get('/api/posts/saved', { params: { page, per_page: perPage } });
+    return response.data;
+  }
+
   static async getPost(postId) {
     try {
       const response = await api.get(`/api/posts/${postId}`);

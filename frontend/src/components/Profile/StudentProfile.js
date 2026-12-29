@@ -159,7 +159,7 @@ function StudentProfile() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-white py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-green-50 to-white dark:from-page dark:to-page py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-12">
           <BookOpen className="mx-auto h-12 w-12 text-green-600" />

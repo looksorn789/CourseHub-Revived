@@ -7,6 +7,7 @@ import bleach
 from flask_jwt_extended import jwt_required, get_jwt_identity, verify_jwt_in_request
 from models.post import Post, PostType
 from models.post_reaction import REACTION_TYPES, PostReactions
+from models.saved_post import SavedPosts
 from models.forum import ForumStatus, ForumVisibility
 from models.friend_request import RequestStatus
 from routes.search import hidden_forum_ids
@@ -277,6 +278,7 @@ def delete_post(post_id):
         if success:
             remove_images(POST_IMAGE_BUCKET, post.get("images", []))
             PostReactions(current_app.db).delete_for_post(post["_id"])
+            SavedPosts(current_app.db).delete_for_post(post["_id"])
 
         if not success:
             return jsonify({
@@ -365,6 +367,74 @@ def remove_post_reaction(post_id):
     except Exception as e:
         current_app.logger.error(f"Error removing reaction: {str(e)}")
         return jsonify({"success": False, "error": "Error removing reaction"}), 500
+
+
+@post_bp.route("/<post_id>/save", methods=["PUT", "DELETE"])
+@jwt_required()
+def save_post(post_id):
+    """PUT bookmarks a post for the signed-in user, DELETE removes it."""
+    try:
+        user_id = get_user_id(get_jwt_identity())
+        if not user_id:
+            return jsonify({"success": False, "error": "User not found"}), 404
+        saving = request.method == "PUT"
+        # Removing works even if the channel has since become private.
+        if saving and not _visible_post(post_id, user_id):
+            return jsonify({"success": False, "error": "Post not found"}), 404
+        saved_posts = SavedPosts(current_app.db)
+        change = saved_posts.save if saving else saved_posts.remove
+        change(ObjectId(post_id), ObjectId(user_id))
+        return jsonify({"success": True, "data": {"is_saved": saving}})
+    except InvalidId:
+        return jsonify({"success": False, "error": "Post not found"}), 404
+    except Exception as e:
+        current_app.logger.error(f"Error updating saved post: {str(e)}")
+        return jsonify({"success": False, "error": "Error updating saved posts"}), 500
+
+
+@post_bp.route("/saved", methods=["GET"])
+@jwt_required()
+def list_saved_posts():
+    """The signed-in user's saved posts (that they may still see), latest save first."""
+    try:
+        page = max(int(request.args.get("page", 1)), 1)
+        per_page = min(max(int(request.args.get("per_page", 20)), 1), 50)
+        user_id = get_user_id(get_jwt_identity())
+        if not user_id:
+            return jsonify({"success": False, "error": "User not found"}), 404
+        db = current_app.db
+        saved_ids = SavedPosts(db).post_ids(ObjectId(user_id))
+        visible = {
+            p["_id"]
+            for p in db["posts"].find(
+                {"_id": {"$in": saved_ids}, "forum_id": {"$nin": hidden_forum_ids(db, user_id)}},
+                {"_id": 1},
+            )
+        }
+        ordered = [i for i in saved_ids if i in visible]
+        page_ids = ordered[(page - 1) * per_page:page * per_page]
+        posts = []
+        if page_ids:
+            posts, _ = Post(db, current_app.supabase).list_posts_with_authors(
+                {"_id": {"$in": page_ids}}, per_page=per_page, include_forum=True, viewer_id=user_id,
+            )
+            posts.sort(key=lambda p: page_ids.index(p["_id"]))
+        total = len(ordered)
+        return jsonify({
+            "success": True,
+            "data": {
+                "posts": serialize_mongo_doc(posts),
+                "total": total,
+                "page": page,
+                "per_page": per_page,
+                "total_pages": (total + per_page - 1) // per_page,
+            },
+        })
+    except ValueError:
+        return jsonify({"success": False, "error": "Invalid pagination parameters"}), 400
+    except Exception as e:
+        current_app.logger.error(f"Error listing saved posts: {str(e)}")
+        return jsonify({"success": False, "error": "Error loading saved posts"}), 500
 
 
 @post_bp.route("/<post_id>/images", methods=["POST"])

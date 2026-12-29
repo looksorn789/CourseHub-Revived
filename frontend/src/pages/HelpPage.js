@@ -122,7 +122,7 @@ const FAQ = [
   },
 ];
 
-/** Help Center: searchable, collapsible FAQ plus a CourseAI prompt. */
+/** Help Center: searchable, collapsible FAQ plus a CourseAi prompt. */
 function HelpPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -161,7 +161,7 @@ function HelpPage() {
 
         {sections.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-gray-200 px-6 py-10 text-center text-sm text-gray-500">
-            No questions match “{query}”. Try other words, or ask CourseAI below.
+            No questions match “{query}”. Try other words, or ask CourseAi below.
           </p>
         ) : (
           <div className="space-y-6">
@@ -190,14 +190,14 @@ function HelpPage() {
         <div className="mt-10 rounded-2xl bg-gradient-to-br from-green-600 to-green-700 p-6 text-center text-white shadow-lg">
           <Sparkles className="mx-auto mb-2 h-7 w-7" />
           <p className="text-lg font-semibold">Need more clarification?</p>
-          <p className="mt-1 text-sm text-green-100">Ask our CourseAI.</p>
+          <p className="mt-1 text-sm text-green-100">Ask our CourseAi.</p>
           <button
             type="button"
             onClick={() => navigate("/courseai")}
             className="mt-4 inline-flex items-center rounded-full bg-white px-5 py-2 text-sm font-semibold text-green-800 hover:bg-green-50"
           >
             <Sparkles className="mr-2 h-4 w-4" />
-            Ask CourseAI
+            Ask CourseAi
           </button>
         </div>
       </div>

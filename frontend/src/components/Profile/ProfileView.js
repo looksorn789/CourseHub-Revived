@@ -116,7 +116,7 @@ export default function ProfileView() {
               alt={name}
               className="h-28 w-28 shrink-0 rounded-full border-4 border-green-500 bg-white sm:h-32 sm:w-32"
             />
-            <div className="min-w-0 flex-1">
+            <div className="w-full min-w-0 flex-1">
               <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{name}</h1>
               <p className="text-gray-500">@{userData.username}</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2 md:justify-start">

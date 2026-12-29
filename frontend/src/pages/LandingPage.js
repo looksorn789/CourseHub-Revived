@@ -34,7 +34,7 @@ export default function LandingPage() {
       <header
         className={`px-4 lg:px-6 h-14 flex items-center fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
           isScrolled
-            ? "bg-white dark:bg-gray-900 shadow-md opacity-95"
+            ? "bg-white shadow-md opacity-95"
             : "bg-transparent opacity-100"
         }`}
       >
@@ -47,27 +47,28 @@ export default function LandingPage() {
             CourseHub
           </span>
         </button>
-        <nav className="ml-auto flex gap-4 sm:gap-6">
+        {/* Phones only have room for Sign In; the section links just scroll this page. */}
+        <nav className="ml-auto flex items-center gap-4 sm:gap-6">
           <button
-            className="text-sm font-medium hover:text-green-600 hover:underline underline-offset-4"
+            className="hidden sm:block text-sm font-medium hover:text-green-600 hover:underline underline-offset-4"
             onClick={() => smoothScrollTo("features-section")}
           >
             Features
           </button>
           <button
-            className="text-sm font-medium hover:text-green-600 hover:underline underline-offset-4"
+            className="hidden sm:block text-sm font-medium hover:text-green-600 hover:underline underline-offset-4"
             onClick={() => smoothScrollTo("courses-section")}
           >
             Courses
           </button>
           <button
-            className="text-sm font-medium hover:text-green-600 hover:underline underline-offset-4"
+            className="hidden sm:block text-sm font-medium hover:text-green-600 hover:underline underline-offset-4"
             onClick={() => smoothScrollTo("about-section")}
           >
             About
           </button>
           <Link
-            className="text-sm font-medium hover:text-green-600 hover:underline underline-offset-4"
+            className="whitespace-nowrap rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 sm:rounded-none sm:bg-transparent sm:p-0 sm:text-inherit sm:hover:bg-transparent sm:hover:text-green-600 sm:hover:underline underline-offset-4"
             to="/signin"
           >
             Sign In
@@ -82,7 +83,7 @@ export default function LandingPage() {
                 <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl lg:text-6xl/none text-green-800">
                   Welcome to CourseHub
                 </h1>
-                <p className="mx-auto max-w-[700px] text-gray-500 md:text-xl dark:text-gray-400">
+                <p className="mx-auto max-w-[700px] text-gray-500 md:text-xl">
                   Collaborate with fellow students, share knowledge, and excel
                   in your courses.
                 </p>
@@ -107,37 +108,37 @@ export default function LandingPage() {
         </section>
         <section
           id="features-section"
-          className="w-full py-12 md:py-24 lg:py-32 bg-green-50 dark:bg-green-900"
+          className="w-full py-12 md:py-24 lg:py-32 bg-green-50"
         >
           <div className="container mx-auto px-4 md:px-6">
-            <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-12 text-green-800 dark:text-green-100">
+            <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-12 text-green-800">
               Key Features
             </h2>
             <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3">
-              <div className="flex flex-col items-center space-y-2 border-green-200 dark:border-green-700 border p-4 rounded-lg">
-                <Users className="h-12 w-12 mb-2 text-green-600 dark:text-green-400" />
-                <h3 className="text-xl font-bold text-green-800 dark:text-green-100">
+              <div className="flex flex-col items-center space-y-2 border-green-200 border p-4 rounded-lg">
+                <Users className="h-12 w-12 mb-2 text-green-600" />
+                <h3 className="text-xl font-bold text-green-800">
                   Course Channels
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
+                <p className="text-sm text-gray-500 text-center">
                   Join specific course channels and collaborate with your peers.
                 </p>
               </div>
-              <div className="flex flex-col items-center space-y-2 border-green-200 dark:border-green-700 border p-4 rounded-lg">
-                <MessageSquare className="h-12 w-12 mb-2 text-green-600 dark:text-green-400" />
-                <h3 className="text-xl font-bold text-green-800 dark:text-green-100">
+              <div className="flex flex-col items-center space-y-2 border-green-200 border p-4 rounded-lg">
+                <MessageSquare className="h-12 w-12 mb-2 text-green-600" />
+                <h3 className="text-xl font-bold text-green-800">
                   Discussion Forums
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
+                <p className="text-sm text-gray-500 text-center">
                   Create posts, ask questions, and participate in discussions.
                 </p>
               </div>
-              <div className="flex flex-col items-center space-y-2 border-green-200 dark:border-green-700 border p-4 rounded-lg">
-                <UserPlus className="h-12 w-12 mb-2 text-green-600 dark:text-green-400" />
-                <h3 className="text-xl font-bold text-green-800 dark:text-green-100">
+              <div className="flex flex-col items-center space-y-2 border-green-200 border p-4 rounded-lg">
+                <UserPlus className="h-12 w-12 mb-2 text-green-600" />
+                <h3 className="text-xl font-bold text-green-800">
                   User Profiles
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
+                <p className="text-sm text-gray-500 text-center">
                   Customize your profile and connect with other students.
                 </p>
               </div>
@@ -149,20 +150,20 @@ export default function LandingPage() {
           className="w-full py-12 md:py-24 lg:py-32"
         >
           <div className="container mx-auto px-4 md:px-6">
-            <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-12 text-green-800 dark:text-green-100">
+            <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-12 text-green-800">
               Popular Courses
             </h2>
             <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
               {["Math 101", "CS 301", "Physics 51"].map((course) => (
                 <div
                   key={course}
-                  className="flex flex-col items-center space-y-2 border-green-200 dark:border-green-700 border p-4 rounded-lg"
+                  className="flex flex-col items-center space-y-2 border-green-200 border p-4 rounded-lg"
                 >
-                  <BookOpen className="h-12 w-12 mb-2 text-green-600 dark:text-green-400" />
-                  <h3 className="text-xl font-bold text-green-800 dark:text-green-100">
+                  <BookOpen className="h-12 w-12 mb-2 text-green-600" />
+                  <h3 className="text-xl font-bold text-green-800">
                     {course}
                   </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
+                  <p className="text-sm text-gray-500 text-center">
                     Join the discussion and collaborate with your classmates.
                   </p>
                   <Link to="/signin">
@@ -182,7 +183,7 @@ export default function LandingPage() {
         <JoinSection />
       </main>
       <footer className="flex flex-col py-6 w-full shrink-0 items-center justify-center px-4 md:px-6 border-t">
-        <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+        <p className="text-xs text-gray-500 text-center">
           © 2024 CourseHub. All rights reserved.
         </p>
       </footer>

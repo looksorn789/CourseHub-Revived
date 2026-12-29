@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import Button from "../ui/Button";
 import Label from "../ui/Label";
 import Input from "../ui/Input";
-import Textarea from "../ui/Textarea";
+import AutoTextarea from "../ui/AutoTextarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/Select";
 import { Dialog, DialogContent, DialogTitle } from "../ui/Dialog";
 import { forumService } from "../../services/forumService";
@@ -97,7 +97,7 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved }) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !isSaving && onOpenChange(o)}>
-      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[560px] max-h-[90vh] overflow-y-auto bg-white">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[560px] max-h-[90dvh] overflow-y-auto bg-white pb-0">
         <DialogTitle className="text-2xl font-bold text-green-600">Edit Channel</DialogTitle>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -120,7 +120,7 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-description">Description</Label>
-            <Textarea
+            <AutoTextarea
               id="edit-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -146,12 +146,12 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-rules">Rules (one per line, optional)</Label>
-            <Textarea
+            <AutoTextarea
               id="edit-rules"
               value={rules}
               onChange={(e) => setRules(e.target.value)}
               maxLength={1000}
-              rows={4}
+              minRows={4}
               placeholder={"Be respectful\nNo sharing exam answers"}
             />
           </div>
@@ -181,19 +181,20 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved }) {
             </p>
           )}
 
-          <div className="flex justify-end gap-2">
+          {/* Sticky, so Cancel and Save are always in view while the form scrolls. */}
+          <div className="sticky bottom-0 z-10 -mx-6 border-t border-gray-100 bg-white px-6 py-4 flex gap-3 sm:justify-end">
             <Button
               type="button"
               disabled={isSaving}
               onClick={() => onOpenChange(false)}
-              className="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+              className="h-12 flex-1 bg-white text-base text-gray-700 border border-gray-300 hover:bg-gray-50 sm:h-10 sm:flex-none sm:text-sm"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isSaving}
-              className="bg-green-600 hover:bg-green-700 text-white"
+              className="h-12 flex-1 bg-green-600 text-base hover:bg-green-700 text-white sm:h-10 sm:flex-none sm:text-sm"
             >
               {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save changes

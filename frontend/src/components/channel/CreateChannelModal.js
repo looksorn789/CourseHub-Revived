@@ -4,7 +4,7 @@ import { PlusCircle, Check, Loader2 } from "lucide-react";
 import Button from "../ui/Button";
 import Label from "../ui/Label";
 import Input from "../ui/Input";
-import Textarea from "../ui/Textarea";
+import AutoTextarea from "../ui/AutoTextarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/Select";
 import { Dialog, DialogContent, DialogTitle } from "../ui/Dialog";
 import { forumService } from "../../services/forumService";
@@ -104,7 +104,9 @@ export function CreateChannelModal({ onCreated }) {
         <PlusCircle className="mr-2 h-4 w-4" />
         <span className="text-sm font-medium">Create Channel</span>
       </Button>
-      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[500px] bg-white">
+      <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto sm:max-w-[500px] bg-white pb-0">
+        {/* Wider phones scale the form up so it keeps the proportions it has on a 393px one. */}
+        <div className="grid min-w-0 gap-4 min-[400px]:max-sm:[zoom:1.05] min-[425px]:max-sm:[zoom:1.1]">
         <DialogTitle className="text-2xl font-bold text-green-600">
           Create New Channel
         </DialogTitle>
@@ -159,7 +161,7 @@ export function CreateChannelModal({ onCreated }) {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="description">Description</Label>
-                <Textarea
+                <AutoTextarea
                   id="description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -223,7 +225,7 @@ export function CreateChannelModal({ onCreated }) {
             </p>
           )}
 
-          <div className="flex justify-between mt-6">
+          <div className="sticky bottom-0 z-10 -mx-5 border-t border-gray-100 bg-white px-5 py-4 flex justify-between">
             {currentStep > 0 && (
               <Button
                 type="button"
@@ -247,6 +249,7 @@ export function CreateChannelModal({ onCreated }) {
             </Button>
           </div>
         </form>
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -334,6 +334,7 @@ class Post:
     def list_posts_with_authors(
         self,
         query: Dict,
+        *,
         page: int = 1,
         per_page: int = 20,
         sort_field: str = "last_activity_at",
@@ -379,6 +380,20 @@ class Post:
                     "as": "my_reaction",
                 }},
                 {"$set": {"my_reaction": {"$first": "$my_reaction.type"}}},
+                # Whether the viewer saved it.
+                {"$lookup": {
+                    "from": "saved_posts",
+                    "let": {"pid": "$_id"},
+                    "pipeline": [
+                        {"$match": {"$expr": {"$and": [
+                            {"$eq": ["$post_id", "$$pid"]},
+                            {"$eq": ["$user_id", ObjectId(viewer_id)]},
+                        ]}}},
+                        {"$project": {"_id": 1}},
+                    ],
+                    "as": "is_saved",
+                }},
+                {"$set": {"is_saved": {"$gt": [{"$size": "$is_saved"}, 0]}}},
             ]
         if include_forum:
             page_stages += [
