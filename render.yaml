@@ -1,0 +1,69 @@
+# Render Blueprint: free backend (Flask + chat) and free static frontend.
+# In Render: New > Blueprint > pick this repo. Values marked "sync: false" are
+# secrets that Render asks for in the dashboard; never put them in this file.
+services:
+  - type: web
+    name: coursehub-blog-api
+    runtime: python
+    plan: free
+    region: virginia # close to SES (us-east-1)
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Keep exactly one worker: chat connections and caches live in memory.
+    # Each open chat WebSocket holds a thread, hence the high thread count.
+    startCommand: gunicorn --worker-class gthread --workers 1 --threads 100 --bind 0.0.0.0:$PORT app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.13
+      - key: DEBUG
+        value: "False"
+      # Also the only site allowed to open chat connections.
+      - key: FRONTEND_URL
+        value: https://coursehub.blog
+      - key: AWS_REGION
+        value: us-east-1
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY # service_role key
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      # Use the IAM user limited to sending email, not an admin key.
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+  - type: web
+    name: coursehub
+    runtime: static
+    rootDir: frontend
+    # CI=false: otherwise Create React App can treat lint warnings as errors.
+    buildCommand: npm ci && CI=false npm run build
+    staticPublishPath: ./build
+    domains:
+      - coursehub.blog # www.coursehub.blog redirects here automatically
+    routes:
+      # Let React Router handle deep links and page refreshes.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Built into the site. If Render gives the backend another address,
+      # update this and redeploy the frontend.
+      - key: REACT_APP_API_URL
+        value: https://coursehub-blog-api.onrender.com
+      - key: REACT_APP_SUPABASE_URL
+        sync: false
+      - key: REACT_APP_SUPABASE_KEY # public anon key only
+        sync: false
+      - key: REACT_APP_COLLEGE_SCORECARD_API_KEY
+        sync: false
