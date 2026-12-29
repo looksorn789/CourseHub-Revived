@@ -57,11 +57,20 @@ api.interceptors.response.use(
           d.error ||
           (Array.isArray(d.errors) ? d.errors.join(" ") : d.errors) ||
           d.details ||
+          d.message ||
           "Invalid request";
         return Promise.reject(new Error(message));
       }
 
       case 401:
+        // A failed sign-in isn't an expired session.
+        if (error.config?.url === "/api/auth/signin") {
+          return Promise.reject(
+            new Error(
+              error.response.data?.message || "Incorrect email or password.",
+            ),
+          );
+        }
         localStorage.removeItem("jwt_token");
         localStorage.removeItem("user");
         clearQueryCache();
@@ -85,6 +94,11 @@ api.interceptors.response.use(
             error.response.data.message ||
               "The requested resource was not found.",
           ),
+        );
+
+      case 409:
+        return Promise.reject(
+          new Error(error.response.data?.message || "This already exists."),
         );
 
       case 422:

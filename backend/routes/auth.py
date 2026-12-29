@@ -8,6 +8,7 @@ from utils.cache import user_ids as user_id_cache
 from flask_bcrypt import generate_password_hash
 import boto3
 from botocore.exceptions import ClientError
+from gotrue.errors import AuthApiError
 import requests
 
 from pymongo.errors import PyMongoError
@@ -35,7 +36,15 @@ def signup():
 
     # Check if user already exists in MongoDB
     if user_model.find_by_email(email):
-        return jsonify({"message": "User already exists"}), 409
+        return (
+            jsonify(
+                {
+                    "message": "An account with this email already exists. "
+                    "Sign in or reset your password."
+                }
+            ),
+            409,
+        )
 
     # Generate a verification code
     verification_code = "".join(random.choices(string.digits, k=6))
@@ -292,6 +301,18 @@ def signin():
             ),
             200,
         )
+
+    except AuthApiError as e:
+        # Supabase answers 400 for a wrong password or an unconfirmed email.
+        if e.status == 400:
+            message = (
+                "Please verify your email before signing in."
+                if "not confirmed" in e.message.lower()
+                else "Incorrect email or password."
+            )
+            return jsonify({"message": message}), 401
+        print(f"Error in sign-in process: {e}")
+        return jsonify({"message": str(e)}), 500
 
     except Exception as e:
         print(f"Error in sign-in process: {e}")
