@@ -78,14 +78,19 @@ api.interceptors.response.use(
           new Error("Session expired. Please login again."),
         );
 
-      case 403:
-        console.error("Permission denied:", error.response.data);
-        return Promise.reject(
-          new Error(
-            error.response.data?.error ||
-              "You do not have permission to perform this action.",
-          ),
+      case 403: {
+        const denied = new Error(
+          error.response.data?.error ||
+            error.response.data?.message ||
+            "You do not have permission to perform this action.",
         );
+        // Lets pages react to a specific case, e.g. "email_not_verified".
+        denied.code = error.response.data?.code;
+        if (!denied.code) {
+          console.error("Permission denied:", error.response.data);
+        }
+        return Promise.reject(denied);
+      }
 
       case 404:
         console.error("Resource not found:", error.response.data);
