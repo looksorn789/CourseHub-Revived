@@ -47,13 +47,28 @@ const ChatService = {
   getConversation: (id) => unwrap(api.get(`/api/messages/conversations/${id}`)),
   listMessages: (id, before) =>
     unwrap(api.get(`/api/messages/conversations/${id}/messages`, { params: { before, limit: 30 } })),
-  sendMessage: (id, content, sharedPostId = null) =>
+  sendMessage: (id, content, sharedPostId = null, attachmentIds = []) =>
     unwrap(
       api.post(`/api/messages/conversations/${id}/messages`, {
         content,
         ...(sharedPostId ? { shared_post_id: sharedPostId } : {}),
+        ...(attachmentIds.length ? { attachment_ids: attachmentIds } : {}),
       }),
     ),
+  // One photo or file from prepareAttachment(); returns { id } for sendMessage.
+  uploadAttachment: (id, { file, name, preview, width, height }) => {
+    const form = new FormData();
+    form.append("file", file, name);
+    if (preview) form.append("preview", preview);
+    if (width) form.append("width", width);
+    if (height) form.append("height", height);
+    return unwrap(
+      api.post(`/api/messages/conversations/${id}/attachments`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+        timeout: 120000,
+      }),
+    );
+  },
   markRead: (id) => unwrap(api.post(`/api/messages/conversations/${id}/read`)),
   deleteMessage: (messageId) => unwrap(api.delete(`/api/messages/messages/${messageId}`)),
 };

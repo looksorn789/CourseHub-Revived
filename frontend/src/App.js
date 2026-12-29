@@ -19,9 +19,11 @@ import FriendsPage from "./pages/FriendsPage";
 import TagPage from "./pages/TagPage";
 import HelpPage from "./pages/HelpPage";
 import CourseAIPage from "./pages/CourseAIPage";
+import SavedPostsPage from "./pages/SavedPostsPage";
 import MessagesPage from "./pages/MessagesPage";
 import { ChatProvider } from "./context/ChatContext";
 import ChatWidget from "./components/chat/ChatWidget";
+import BottomNav from "./components/layout/BottomNav";
 
 function App() {
   return (
@@ -29,10 +31,15 @@ function App() {
       {/* The app uses both toast libraries; mount both so their messages show.
           Top center keeps them clear of the chat bubble/panel at the bottom right. */}
       <ToastContainer position="top-center" autoClose={3000} newestOnTop />
-      <Toaster position="top-center" />
+      <Toaster
+        position="top-center"
+        toastOptions={{ style: { background: "rgb(var(--bg-white))", color: "rgb(var(--text-gray-900))" } }}
+      />
       <ChatProvider>
       {/* Floating chat bubble + small chat panel (shared chat state). */}
       <ChatWidget />
+      {/* Phones: floating tab bar. */}
+      <BottomNav />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/signup" element={<SignUp />} />
@@ -102,6 +109,14 @@ function App() {
           element={
             <PrivateRoute>
               <HelpPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/saved"
+          element={
+            <PrivateRoute>
+              <SavedPostsPage />
             </PrivateRoute>
           }
         />

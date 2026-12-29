@@ -12,67 +12,169 @@ import {
   getFriends,
   unfriendUser,
 } from '../../services/friendsService';
+import SearchService from '../../services/searchService';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
-import Badge from '../ui/Badge';
-import ScrollArea from '../ui/ScrollArea';
+import { openChatWith } from '../../services/chatService';
+import { useChat } from '../../context/ChatContext';
+import UnreadDot from '../chat/UnreadDot';
 import { Avatar, AvatarImage, AvatarFallback } from '../ui/Avatar';
-import { Card, CardContent } from '../ui/Card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/Tabs';
 import PendingRequestsBadge from './PendingRequestsBadge';
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '../ui/Tooltip';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Users,
-  Clock,
-  Search,
-  UserPlus,
-  UserCheck,
-  UserMinus,
-  CheckCircle2,
-  X,
-} from 'lucide-react';
+import { Users, Clock, Search, UserPlus, UserCheck, MessageCircle, UserMinus, Check, X } from 'lucide-react';
+
+// Phones: fills the space between the header and BottomNav, no card.
+// Larger screens: a card that grows with its content but never past the screen.
+// Either way long lists scroll inside it, so the title, tabs and search boxes
+// stay put. The minimum keeps a list usable on short (landscape) screens.
+const FRAME =
+  'flex flex-col overflow-hidden bg-white h-[calc(100dvh-10.6rem)] sm:mx-auto sm:h-auto sm:min-h-[26rem] sm:max-h-[max(26rem,calc(100dvh-8.6rem))] sm:max-w-6xl sm:rounded-3xl sm:shadow-xl';
+const PANEL = 'mt-0 min-h-0 flex-1 flex-col data-[state=active]:flex';
+// "relative" keeps screen-reader-only labels inside the scrolling area.
+const LIST = 'relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-1 py-2 sm:px-3 sm:py-4';
+const TAB =
+  'h-9 rounded-xl px-2 text-sm transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-green-600 data-[state=active]:shadow-sm';
+const PILL = 'h-10 rounded-full px-4 text-sm font-semibold';
+
+const toPerson = (u) => ({
+  id: u._id,
+  name: `${u.profile?.first_name || ''} ${u.profile?.last_name || ''}`.trim() || u.username,
+  username: u.username,
+  avatar: avatarDataUrl(u.profile?.avatar_config, u.username),
+  profile: u.profile,
+});
+
+/** One person, the same in every tab; the buttons go in as children. */
+function PersonRow({ person, onOpen, unread = false, children }) {
+  return (
+    <motion.div
+      data-person-row
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      className="flex shrink-0 items-center gap-3 rounded-2xl px-3 py-3 hover:bg-gray-50"
+    >
+      <button type="button" onClick={() => onOpen(person.username)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="relative shrink-0">
+          <Avatar className="h-[52px] w-[52px] rounded-full border-2 border-green-100">
+            <AvatarImage src={person.avatar} alt="" />
+            <AvatarFallback>{person.name[0]}</AvatarFallback>
+          </Avatar>
+          {unread && <UnreadDot className="right-0 top-0" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-semibold text-gray-900">{person.name}</span>
+          <span className="block truncate text-sm text-gray-500">@{person.username}</span>
+          {person.profile?.school && <span className="block truncate text-xs text-gray-400">{person.profile.school}</span>}
+        </span>
+      </button>
+      <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+    </motion.div>
+  );
+}
+
+function SectionTitle({ children }) {
+  return <h2 className="shrink-0 px-3 pb-1 pt-3 text-sm font-semibold text-gray-500">{children}</h2>;
+}
+
+/** Centred in the free space, the same in every tab. */
+function EmptyState({ icon: Icon, title, children }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+      <span className="mb-4 flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600">
+        <Icon className="h-9 w-9" />
+      </span>
+      <p className="text-xl font-semibold text-gray-800">{title}</p>
+      <p className="mt-1 max-w-xs text-sm text-gray-500">{children}</p>
+    </div>
+  );
+}
+
+function RoundButton({ label, icon: Icon, onClick, className }) {
+  return (
+    <Button variant="ghost" size="icon" aria-label={label} title={label} onClick={onClick} className={`h-10 w-10 rounded-full ${className}`}>
+      <Icon className="h-5 w-5" />
+    </Button>
+  );
+}
+
+function SearchBox({ value, onChange, placeholder }) {
+  return (
+    <div className="shrink-0 px-4 pt-3 sm:px-6 sm:pt-4">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+        <Input
+          type="text"
+          placeholder={placeholder}
+          aria-label={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-11 w-full rounded-full border border-gray-300 bg-gray-50 pl-11 pr-11 text-sm text-gray-900 hover:bg-white focus:border-green-500 focus:bg-white focus:ring-green-500"
+        />
+        {value && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => onChange('')}
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-500"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Friends() {
   const navigate = useNavigate();
+  const { conversations } = useChat();
+  // Friends whose one-to-one chat has something unread.
+  const unreadFrom = new Set(
+    (conversations || [])
+      .filter((c) => c.type === 'direct' && c.unread > 0)
+      .flatMap((c) => c.members?.map((m) => m._id) || []),
+  );
   const [friends, setFriends] = useState([]);
+  const [friendFilter, setFriendFilter] = useState('');
   const [receivedRequests, setReceivedRequests] = useState([]);
   const [sentRequests, setSentRequests] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const [suggested, setSuggested] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      if (!searchQuery.trim()) {
-        setSearchResults([]);
-        return;
-      }
-
-      setIsLoading(true);
-      const { data, error } = await searchUsers(searchQuery);
+    setError(null);
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
       setIsLoading(false);
-
-      if (error) {
-        setError(error);
-        return;
-      }
-
-      const transformedUsers = data.map((user) => ({
-        id: user._id,
-        name: `${user.profile.first_name} ${user.profile.last_name}`,
-        username: user.username,
-        avatar: avatarDataUrl(user.profile.avatar_config, user.username),
-        profile: user.profile,
-      }));
-
-      setSearchResults(transformedUsers);
+      return undefined;
+    }
+    let cancelled = false;
+    setIsLoading(true);
+    const timer = setTimeout(async () => {
+      const { data, error } = await searchUsers(searchQuery);
+      if (cancelled) return; // a newer search has started
+      setIsLoading(false);
+      if (error) setError(error);
+      else setSearchResults(data.map(toPerson));
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
-
-    const timeoutId = setTimeout(fetchUsers, 300);
-    return () => clearTimeout(timeoutId);
   }, [searchQuery]);
+
+  // People to show in Find Friends before anything is typed.
+  useEffect(() => {
+    SearchService.suggestions()
+      .then((data) => setSuggested((data.people || []).map(toPerson)))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -160,363 +262,190 @@ export default function Friends() {
     }
   };
 
+  const filterText = friendFilter.trim().toLowerCase();
+  const visibleFriends = friends.filter(
+    (f) => !filterText || [f.name, f.username].some((t) => t?.toLowerCase().includes(filterText)),
+  );
+
+  // The right button for someone in Find Friends.
+  const relationButton = (user) => {
+    const sent = sentRequests.find((r) => r.receiver.id === user.id);
+    const received = receivedRequests.find((r) => r.sender.id === user.id);
+    if (friends.some((f) => f.id === user.id)) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 text-sm font-medium text-green-700">
+          <UserCheck className="h-4 w-4" /> Friends
+        </span>
+      );
+    }
+    if (sent) {
+      return (
+        <Button
+          variant="outline"
+          aria-label={`Cancel request to ${user.name}`}
+          onClick={() => handleCancelSentRequest(sent)}
+          className={`${PILL} text-gray-600`}
+        >
+          Requested
+        </Button>
+      );
+    }
+    if (received) {
+      return (
+        <Button onClick={() => handleAcceptRequest(received)} className={`${PILL} bg-green-600 text-white hover:bg-green-700`}>
+          Accept
+        </Button>
+      );
+    }
+    return (
+      <Button
+        aria-label={`Add ${user.name}`}
+        onClick={() => handleSendRequest(user)}
+        className={`${PILL} bg-green-600 text-white hover:bg-green-700`}
+      >
+        <UserPlus className="mr-1.5 h-4 w-4" /> Add
+      </Button>
+    );
+  };
+
+  const typed = searchQuery.trim();
+  const newPeople = suggested.filter((p) => !friends.some((f) => f.id === p.id));
+
   return (
-    <TooltipProvider>
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-2 sm:p-8">
-        <Card className="max-w-6xl mx-auto bg-white shadow-xl rounded-3xl overflow-hidden border-0">
-          <CardContent className="p-0">
-            <Tabs defaultValue="friends" className="w-full">
-              <div className="bg-white border-b border-gray-200 px-4 sm:px-6 py-4">
-                <div className="flex justify-between items-center mb-4">
-                  <h1 className="text-2xl font-bold text-gray-800">Your Network</h1>
-                  <Badge
-                    variant="secondary"
-                    className="bg-green-100 text-green-800 text-sm px-3 py-1 rounded-full"
+    <div className="sm:p-8">
+      <Tabs defaultValue="friends" className={FRAME} data-friends-frame>
+        <div className="shrink-0 border-b border-gray-100 px-4 pb-3 pt-4 sm:px-6 sm:pb-4">
+          <div className="mb-3 flex items-center justify-between sm:mb-4">
+            <h1 className="text-2xl font-bold text-gray-900">Your Network</h1>
+            <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800">
+              {friends.length} {friends.length === 1 ? 'Friend' : 'Friends'}
+            </span>
+          </div>
+          <TabsList className="grid h-11 w-full grid-cols-3 gap-1 rounded-2xl bg-gray-100 p-1">
+            <TabsTrigger value="friends" className={TAB}>
+              <Users className="mr-2 hidden h-4 w-4 sm:inline-block" />
+              Friends
+            </TabsTrigger>
+            <TabsTrigger value="requests" className={TAB}>
+              <Clock className="mr-2 hidden h-4 w-4 sm:inline-block" />
+              Requests
+              <PendingRequestsBadge count={receivedRequests.length} className="ml-1.5" />
+            </TabsTrigger>
+            <TabsTrigger value="search" className={TAB}>
+              <Search className="mr-2 hidden h-4 w-4 sm:inline-block" />
+              Find Friends
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="friends" className={PANEL}>
+          {friends.length > 5 && (
+            <SearchBox value={friendFilter} onChange={setFriendFilter} placeholder="Search your friends" />
+          )}
+          <div className={LIST}>
+            <AnimatePresence initial={false}>
+              {visibleFriends.map((friend) => (
+                <PersonRow key={friend.id} person={friend} onOpen={handleProfileClick} unread={unreadFrom.has(friend.id)}>
+                  <RoundButton
+                    label={`Message ${friend.name}`}
+                    icon={MessageCircle}
+                    onClick={() => openChatWith(friend.id)}
+                    className="bg-green-50 text-green-700 hover:bg-green-100"
+                  />
+                  <RoundButton
+                    label={`Unfriend ${friend.name}`}
+                    icon={UserMinus}
+                    onClick={() => handleUnfriend(friend.id)}
+                    className="text-gray-400 hover:bg-red-50 hover:text-red-500"
+                  />
+                </PersonRow>
+              ))}
+            </AnimatePresence>
+            {friends.length > 0 && !visibleFriends.length && (
+              <EmptyState icon={Search} title="No matches">None of your friends match "{friendFilter.trim()}".</EmptyState>
+            )}
+            {!friends.length && (
+              <EmptyState icon={Users} title="No friends yet">Look for people you know in the Find Friends tab.</EmptyState>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="requests" className={PANEL}>
+          <div className={LIST}>
+            {receivedRequests.length > 0 && <SectionTitle>Received</SectionTitle>}
+            <AnimatePresence initial={false}>
+              {receivedRequests.map((request) => (
+                <PersonRow key={request.id} person={request.sender} onOpen={handleProfileClick}>
+                  <RoundButton
+                    label={`Accept ${request.sender.name}`}
+                    icon={Check}
+                    onClick={() => handleAcceptRequest(request)}
+                    className="bg-green-600 text-white hover:bg-green-700 hover:text-white"
+                  />
+                  <RoundButton
+                    label={`Decline ${request.sender.name}`}
+                    icon={X}
+                    onClick={() => handleDeclineRequest(request)}
+                    className="bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500"
+                  />
+                </PersonRow>
+              ))}
+            </AnimatePresence>
+            {sentRequests.length > 0 && <SectionTitle>Sent</SectionTitle>}
+            <AnimatePresence initial={false}>
+              {sentRequests.map((request) => (
+                <PersonRow key={request.id} person={request.receiver} onOpen={handleProfileClick}>
+                  <Button
+                    variant="outline"
+                    aria-label={`Cancel request to ${request.receiver.name}`}
+                    onClick={() => handleCancelSentRequest(request)}
+                    className={`${PILL} text-gray-600 hover:bg-red-50 hover:text-red-700`}
                   >
-                    {friends.length} Friends
-                  </Badge>
-                </div>
-                <TabsList className="grid w-full grid-cols-3 bg-gray-100 rounded-2xl p-1 gap-1 text-xs sm:text-sm">
-                  <TabsTrigger
-                    value="friends"
-                    className="data-[state=active]:bg-white data-[state=active]:text-green-600 data-[state=active]:shadow-sm rounded-xl transition-all duration-200"
-                  >
-                    <Users className="mr-2 hidden h-4 w-4 min-[400px]:inline-block" />
-                    Friends
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="requests"
-                    className="data-[state=active]:bg-white data-[state=active]:text-green-600 data-[state=active]:shadow-sm rounded-xl transition-all duration-200"
-                  >
-                    <Clock className="mr-2 hidden h-4 w-4 min-[400px]:inline-block" />
-                    Requests
-                    <PendingRequestsBadge count={receivedRequests.length} className="ml-1.5" />
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="search"
-                    className="data-[state=active]:bg-white data-[state=active]:text-green-600 data-[state=active]:shadow-sm rounded-xl transition-all duration-200"
-                  >
-                    <Search className="mr-2 hidden h-4 w-4 min-[400px]:inline-block" />
-                    Find Friends
-                  </TabsTrigger>
-                </TabsList>
+                    Cancel
+                  </Button>
+                </PersonRow>
+              ))}
+            </AnimatePresence>
+            {!receivedRequests.length && !sentRequests.length && (
+              <EmptyState icon={Clock} title="No pending requests">Friend requests you send or receive show up here.</EmptyState>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="search" className={PANEL}>
+          <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or username" />
+          <div className={LIST}>
+            {!typed ? (
+              newPeople.length ? (
+                <>
+                  <SectionTitle>New on CourseHub</SectionTitle>
+                  {newPeople.map((user) => (
+                    <PersonRow key={user.id} person={user} onOpen={handleProfileClick}>
+                      {relationButton(user)}
+                    </PersonRow>
+                  ))}
+                </>
+              ) : (
+                <EmptyState icon={Search} title="Find classmates">Type a name or username to get started.</EmptyState>
+              )
+            ) : isLoading ? (
+              <div role="status" aria-label="Searching" className="flex flex-1 items-center justify-center py-10">
+                <span className="h-8 w-8 animate-spin rounded-full border-4 border-green-500 border-t-transparent" />
               </div>
-
-              {/* Friends Tab */}
-              <TabsContent value="friends" className="p-3 sm:p-6">
-                <ScrollArea className="h-[600px] rounded-md -mx-2 px-2">
-                  <div className="space-y-4">
-                    <AnimatePresence>
-                      {friends.map((friend) => (
-                        <motion.div
-                          key={friend.id}
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -20 }}
-                          transition={{ duration: 0.3 }}
-                          className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm cursor-pointer"
-                        >
-                          <div
-                            className="flex items-center gap-4 cursor-pointer hover:opacity-75 transition-opacity"
-                            onClick={() => handleProfileClick(friend.username)}
-                          >
-                            <Avatar className="h-12 w-12 border-2 border-green-100 rounded-full">
-                              <AvatarImage src={friend.avatar} alt={friend.name} />
-                              <AvatarFallback>{friend.name[0]}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="font-semibold text-gray-800">{friend.name}</p>
-                              <p className="text-sm text-gray-500">@{friend.username}</p>
-                              <p className="text-xs text-gray-400">{friend.profile?.school}</p>
-                            </div>
-                          </div>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleUnfriend(friend.id)}
-                                className="text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors duration-200"
-                              >
-                                <UserMinus className="h-5 w-5" />
-                                <span className="sr-only">Unfriend</span>
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>Unfriend</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
-                    {friends.length === 0 && (
-                      <div className="text-center py-10 text-gray-500">
-                        <Users className="mx-auto h-16 w-16 text-gray-300 mb-4" />
-                        <p className="text-xl font-semibold mb-2">No friends yet</p>
-                        <p className="text-sm max-w-md mx-auto">
-                          Start by searching for friends in the "Find Friends" tab and connect with
-                          people you know.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </ScrollArea>
-              </TabsContent>
-
-              {/* Requests Tab */}
-              <TabsContent value="requests" className="p-3 sm:p-6">
-                <ScrollArea className="h-[600px] rounded-md -mx-2 px-2">
-                  {receivedRequests.length > 0 && (
-                    <>
-                      <h3 className="font-semibold text-gray-700 mb-4">Received Requests</h3>
-                      <div className="space-y-4 mb-8">
-                        <AnimatePresence>
-                          {receivedRequests.map((request) => (
-                            <motion.div
-                              key={request.id}
-                              initial={{ opacity: 0, y: 20 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -20 }}
-                              transition={{ duration: 0.3 }}
-                              className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm"
-                            >
-                              <div
-                                className="flex items-center gap-4 cursor-pointer hover:opacity-75 transition-opacity"
-                                onClick={() => handleProfileClick(request.sender.username)}
-                              >
-                                <Avatar className="h-12 w-12 border-2 border-yellow-100 rounded-full">
-                                  <AvatarImage src={request.sender.avatar} alt={request.sender.name} />
-                                  <AvatarFallback>{request.sender.name[0]}</AvatarFallback>
-                                </Avatar>
-                                <div>
-                                  <p className="font-semibold text-gray-800">{request.sender.name}</p>
-                                  <p className="text-sm text-gray-500">@{request.sender.username}</p>
-                                  <p className="text-xs text-gray-400">
-                                    {request.sender.profile?.school}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex gap-2">
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      variant="outline"
-                                      size="icon"
-                                      onClick={() => handleAcceptRequest(request)}
-                                      className="text-green-600 hover:text-green-700 hover:bg-green-50 rounded-full transition-colors duration-200"
-                                    >
-                                      <CheckCircle2 className="h-5 w-5" />
-                                      <span className="sr-only">Accept</span>
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>Accept Request</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      onClick={() => handleDeclineRequest(request)}
-                                      className="text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors duration-200"
-                                    >
-                                      <X className="h-5 w-5" />
-                                      <span className="sr-only">Decline</span>
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>Decline Request</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              </div>
-                            </motion.div>
-                          ))}
-                        </AnimatePresence>
-                      </div>
-                    </>
-                  )}
-
-                  {sentRequests.length > 0 && (
-                    <>
-                      <h3 className="font-semibold text-gray-700 mb-4">Sent Requests</h3>
-                      <div className="space-y-4">
-                        <AnimatePresence>
-                          {sentRequests.map((request) => (
-                            <motion.div
-                              key={request.id}
-                              initial={{ opacity: 0, y: 20 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -20 }}
-                              transition={{ duration: 0.3 }}
-                              className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm"
-                            >
-                              <div
-                                className="flex items-center gap-4 cursor-pointer hover:opacity-75 transition-opacity"
-                                onClick={() => handleProfileClick(request.receiver.username)}
-                              >
-                                <Avatar>
-                                  <AvatarImage src={request.receiver.avatar} alt={request.receiver.name} />
-                                  <AvatarFallback>{request.receiver.name[0]}</AvatarFallback>
-                                </Avatar>
-                                <div>
-                                  <p className="font-semibold text-gray-800">{request.receiver.name}</p>
-                                  <p className="text-sm text-gray-500">@{request.receiver.username}</p>
-                                  <p className="text-xs text-gray-400">
-                                    {request.receiver.profile?.school}
-                                  </p>
-                                </div>
-                              </div>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleCancelSentRequest(request)}
-                                className="text-gray-600 hover:text-red-700 hover:bg-red-50 rounded-full"
-                              >
-                                <X className="mr-2 h-4 w-4" />
-                                Cancel Request
-                              </Button>
-                            </motion.div>
-                          ))}
-                        </AnimatePresence>
-                      </div>
-                    </>
-                  )}
-
-                  {receivedRequests.length === 0 && sentRequests.length === 0 && (
-                    <div className="text-center py-10 text-gray-500">
-                      <Clock className="mx-auto h-16 w-16 text-gray-300 mb-4" />
-                      <p className="text-xl font-semibold mb-2">No pending requests</p>
-                      <p className="text-sm max-w-md mx-auto">
-                        When you send or receive friend requests, they will appear here.
-                      </p>
-                    </div>
-                  )}
-                </ScrollArea>
-              </TabsContent>
-
-              {/* Search Tab */}
-              <TabsContent value="search" className="p-3 sm:p-6">
-                <div className="mb-6">
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Search className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <Input
-                      type="text"
-                      placeholder="Search by name or username..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-full pl-10 focus:ring-green-500 focus:border-green-500 block transition-all duration-200 ease-in-out hover:bg-white focus:bg-white"
-                    />
-                    {searchQuery && (
-                      <button
-                        onClick={() => setSearchQuery('')}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-500"
-                      >
-                        <X className="h-5 w-5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <ScrollArea className="h-[500px] rounded-xl border border-gray-200">
-                  <div className="p-4 space-y-4">
-                    {isLoading ? (
-                      <div className="text-center py-10 text-gray-500">
-                        <div className="animate-spin mx-auto h-8 w-8 border-4 border-green-500 border-t-transparent rounded-full mb-4" />
-                        <p>Searching...</p>
-                      </div>
-                    ) : error ? (
-                      <div className="text-center py-10 text-gray-500">
-                        <p className="text-red-500">{error}</p>
-                      </div>
-                    ) : searchResults.length === 0 && searchQuery ? (
-                      <div className="text-center py-10 text-gray-500">
-                        <Search className="mx-auto h-16 w-16 text-gray-300 mb-4" />
-                        <p className="text-xl font-semibold mb-2">No results found</p>
-                        <p className="text-sm max-w-md mx-auto">
-                          Try adjusting your search terms or explore different keywords to find friends.
-                        </p>
-                      </div>
-                    ) : (
-                      <AnimatePresence>
-                        {searchResults.map((user) => (
-                          <motion.div
-                            key={user.id}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -20 }}
-                            transition={{ duration: 0.3 }}
-                            className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm"
-                          >
-                            <div
-                              className="flex items-center gap-4 cursor-pointer hover:opacity-75 transition-opacity"
-                              onClick={() => handleProfileClick(user.username)}
-                            >
-                              <Avatar className="h-12 w-12 border-2 border-gray-200 rounded-full">
-                                <AvatarImage src={user.avatar} alt={user.name} />
-                                <AvatarFallback>{user.name[0]}</AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <p className="font-semibold text-gray-800">{user.name}</p>
-                                <p className="text-sm text-gray-500">@{user.username}</p>
-                                <p className="text-xs text-gray-400">{user.profile?.school}</p>
-                              </div>
-                            </div>
-                            {friends.some((friend) => friend.id === user.id) ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-green-600 cursor-not-allowed rounded-full"
-                                disabled
-                              >
-                                <UserCheck className="mr-2 h-4 w-4" />
-                                Friends
-                              </Button>
-                            ) : sentRequests.some((req) => req.receiver.id === user.id) ? (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-yellow-600 hover:text-yellow-700 hover:bg-yellow-50 rounded-full"
-                                onClick={() => handleCancelSentRequest(sentRequests.find((req) => req.receiver.id === user.id))}
-                              >
-                                <Clock className="mr-2 h-4 w-4" />
-                                Request Sent
-                              </Button>
-                            ) : receivedRequests.some((req) => req.sender.id === user.id) ? (
-                              <div className="flex gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="text-green-600 hover:text-green-700 hover:bg-green-50 rounded-full"
-                                  onClick={() => handleAcceptRequest(receivedRequests.find((req) => req.sender.id === user.id))}
-                                >
-                                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                                  Accept
-                                </Button>
-                              </div>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-green-600 hover:text-green-700 hover:bg-green-50 rounded-full"
-                                onClick={() => handleSendRequest(user)}
-                              >
-                                <UserPlus className="mr-2 h-4 w-4" />
-                                Add Friend
-                              </Button>
-                            )}
-                          </motion.div>
-                        ))}
-                      </AnimatePresence>
-                    )}
-                  </div>
-                </ScrollArea>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
-    </TooltipProvider>
+            ) : error ? (
+              <p className="py-10 text-center text-sm text-red-500">{error}</p>
+            ) : searchResults.length ? (
+              searchResults.map((user) => (
+                <PersonRow key={user.id} person={user} onOpen={handleProfileClick}>
+                  {relationButton(user)}
+                </PersonRow>
+              ))
+            ) : (
+              <EmptyState icon={Search} title="No results found">Check the spelling, or try a username.</EmptyState>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 """Direct and group conversations and their messages."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional
 
 from bson import ObjectId
@@ -25,6 +25,7 @@ class Chat:
         self.db = db
         self.conversations = db["conversations"]
         self.messages = db["messages"]
+        self.uploads = db["chat_uploads"]  # uploaded, not sent yet
         # Index setup is a network round trip; once per process is enough.
         if db.name not in Chat._prepared_dbs:
             self.conversations.create_indexes([
@@ -38,6 +39,7 @@ class Chat:
             self.messages.create_indexes([
                 IndexModel([("conversation_id", ASCENDING), ("_id", DESCENDING)]),
             ])
+            self.uploads.create_indexes([IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)])])
             Chat._prepared_dbs.add(db.name)
 
     # --- conversations ---------------------------------------------------
@@ -148,7 +150,14 @@ class Chat:
         return docs
 
     def add_message(
-        self, conversation: dict, sender_id: str, content: str, shared_post: Optional[dict] = None
+        self,
+        conversation: dict,
+        sender_id: str,
+        content: str,
+        *,
+        shared_post: Optional[dict] = None,
+        attachments: Optional[list] = None,
+        attachments_label: str = "",
     ) -> dict:
         now = datetime.utcnow()
         doc = {
@@ -160,7 +169,9 @@ class Chat:
         }
         if shared_post:
             doc["shared_post"] = shared_post
-        preview = content or (f"Shared a post: {shared_post['title']}" if shared_post else "")
+        if attachments:
+            doc["attachments"] = attachments
+        preview = content or (f"Shared a post: {shared_post['title']}" if shared_post else attachments_label)
         doc["_id"] = self.messages.insert_one(doc).inserted_id
         self.conversations.update_one(
             {"_id": conversation["_id"]},
@@ -179,12 +190,52 @@ class Chat:
         return doc
 
     def delete_message(self, message_id: str, user_id: str) -> Optional[dict]:
-        """Soft-delete the user's own message. Returns it (or None)."""
+        """Soft-delete the user's own message. Returns it (or None), still
+        listing the attachments it had so their files can be removed."""
         try:
-            return self.messages.find_one_and_update(
+            changes = {"deleted": True, "content": "", "deleted_at": datetime.utcnow()}
+            message = self.messages.find_one_and_update(
                 {"_id": ObjectId(message_id), "sender_id": ObjectId(user_id), "deleted": False},
-                {"$set": {"deleted": True, "content": "", "deleted_at": datetime.utcnow()}},
-                return_document=True,
+                {"$set": changes, "$unset": {"attachments": ""}},
             )
         except Exception:
             return None
+        if not message:
+            return None
+        # Don't keep showing its text in the conversation list.
+        self.conversations.update_one(
+            {"_id": message["conversation_id"], "last_message._id": message["_id"]},
+            {"$set": {"last_message.content": ""}},
+        )
+        return {**message, **changes}
+
+    # --- uploads waiting to be sent --------------------------------------
+
+    def add_upload(self, conversation_id: ObjectId, user_id: str, attachment: dict) -> ObjectId:
+        return self.uploads.insert_one({
+            "conversation_id": conversation_id,
+            "user_id": ObjectId(user_id),
+            "created_at": datetime.utcnow(),
+            "attachment": attachment,
+        }).inserted_id
+
+    def take_uploads(self, conversation_id: ObjectId, user_id: str, upload_ids: list) -> Optional[list]:
+        """Claim the user's uploads for a message, in the given order. None if
+        any is missing, someone else's, or for another conversation."""
+        try:
+            ids = [ObjectId(i) for i in upload_ids]
+        except Exception:
+            return None
+        mine = {"_id": {"$in": ids}, "conversation_id": conversation_id, "user_id": ObjectId(user_id)}
+        found = {u["_id"]: u["attachment"] for u in self.uploads.find(mine)}
+        if len(found) != len(ids) or self.uploads.delete_many(mine).deleted_count != len(ids):
+            return None
+        return [found[i] for i in ids]
+
+    def take_abandoned_uploads(self, user_id: str) -> list:
+        """Forget the user's uploads that were never sent (over a day old)."""
+        old = {"user_id": ObjectId(user_id), "created_at": {"$lt": datetime.utcnow() - timedelta(days=1)}}
+        rows = list(self.uploads.find(old))
+        if rows:
+            self.uploads.delete_many({"_id": {"$in": [r["_id"] for r in rows]}})
+        return [r["attachment"] for r in rows]

@@ -5,7 +5,6 @@ import {
   MessageCircle,
   Share2,
   MoreHorizontal,
-  Bookmark,
   Hash,
   Edit,
   Trash2,
@@ -31,6 +30,7 @@ import ShareModal from "./ShareModal";
 import { PostModal } from "./PostModal";
 import { DeletePostConfirmation } from "./DeletePostConfirmation";
 import ReactionBar from "./ReactionBar";
+import SaveButton from "./SaveButton";
 
 export function Post({
   post,
@@ -42,7 +42,6 @@ export function Post({
 }) {
   const navigate = useNavigate();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const isAuthor = currentUserId === post.author.id;
@@ -102,12 +101,6 @@ export function Post({
     if (path) navigate(path);
   };
 
-
-  const toggleSave = (e) => {
-    e.stopPropagation();
-    setIsSaved(!isSaved);
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -119,8 +112,8 @@ export function Post({
         className="mb-6 bg-gradient-to-br from-white via-green-50 to-blue-50 shadow-md hover:shadow-lg transition-all duration-300 rounded-xl overflow-hidden border-none cursor-pointer"
         onClick={onClick}
       >
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <div className="flex items-center space-x-4">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-3 sm:px-6">
+          <div className="flex min-w-0 items-center space-x-3 sm:space-x-4">
             <button
               type="button"
               onClick={openAuthor}
@@ -146,7 +139,7 @@ export function Post({
                 {showChannelHash && <Hash className="h-3 w-3 mr-1" />}
                 <button
                   onClick={handleChannelClick}
-                  className="max-w-[12rem] truncate text-left hover:text-green-600 transition-colors duration-200"
+                  className="min-w-0 max-w-[12rem] truncate text-left hover:text-green-600 transition-colors duration-200"
                 >
                   {post.author.channel}
                 </button>
@@ -212,7 +205,7 @@ export function Post({
             </DropdownMenu>
           </div>
         </CardHeader>
-        <div className="px-6 py-2">
+        <div className="px-4 py-2 sm:px-6">
           <h2 className="text-lg font-semibold text-gray-900 leading-tight mb-2 transition-colors duration-200 hover:text-green-600">
             {post.title}
           </h2>
@@ -246,8 +239,8 @@ export function Post({
             </div>
           )}
         </div>
-        <CardFooter className="flex justify-between items-center pt-2 px-6 pb-4">
-          <div className="flex items-center space-x-4">
+        <CardFooter className="flex flex-wrap justify-between items-center pt-2 px-4 pb-4 sm:px-6">
+          <div className="flex items-center space-x-2 sm:space-x-4">
             <ReactionBar post={post} />
             <Button
               variant="ghost"
@@ -275,17 +268,7 @@ export function Post({
             >
               <Share2 className="h-4 w-4" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={`rounded-full transition-colors duration-200 hover:text-green-600 ${
-                isSaved ? "text-green-600" : "text-gray-600"
-              }`}
-              onClick={toggleSave}
-            >
-              <Bookmark className="h-4 w-4" />
-              <span className="sr-only">Save post</span>
-            </Button>
+            <SaveButton post={post} />
           </div>
         </CardFooter>
       </Card>

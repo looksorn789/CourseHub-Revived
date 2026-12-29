@@ -11,6 +11,7 @@ import {
   Loader2,
   Pin,
   Sparkles,
+  Bookmark,
 } from "lucide-react";
 import Button from "../ui/Button";
 import { cn } from "../../lib/utils";
@@ -25,18 +26,25 @@ import { forumService, FORUMS_CHANGED_EVENT } from "../../services/forumService"
 import { fetchCached, getCached, orThrow } from "../../utils/queryCache";
 import PendingRequestsBadge, { usePendingFriendRequests } from "../Friends/PendingRequestsBadge";
 
+const courseAi = { name: "CourseAi", icon: Sparkles, path: "/courseai" };
+const savedPosts = { name: "Saved Posts", icon: Bookmark, path: "/saved" };
 const navItems = [
   { name: "Home", icon: Home, path: "/home" },
+  savedPosts,
   { name: "Explore", icon: TrendingUp, path: "/explore" },
   { name: "Friends", icon: Users, path: "/friends" },
-  { name: "CourseAI", icon: Sparkles, path: "/courseai" },
+  courseAi,
 ];
+// The other pages already have a tab in BottomNav.
+const phoneItems = [courseAi, savedPosts];
 
 /**
  * Main navigation. Rendered as the desktop left column by MainLayout and
- * inside the mobile menu sheet by Header (which passes onNavigate to close it).
+ * inside the tablet menu sheet by Header (which passes onNavigate to close it).
+ * inPhoneSheet: leaves out the pages that already have a tab in BottomNav.
  */
-function Sidebar({ onNavigate, className }) {
+function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
+  const items = inPhoneSheet ? phoneItems : navItems;
   const navigate = useNavigate();
   const location = useLocation();
   const [isChannelsOpen, setIsChannelsOpen] = useState(true);
@@ -87,7 +95,7 @@ function Sidebar({ onNavigate, className }) {
     <div className={cn("flex h-full flex-col bg-white", className)}>
       <nav className="flex-1 overflow-y-auto px-4 py-6">
         <ul className="space-y-1">
-          {navItems.map((item) => (
+          {items.map((item) => (
             <li key={item.name}>
               <Button
                 variant="ghost"

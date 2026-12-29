@@ -9,19 +9,22 @@ CHANNEL_IMAGE_BUCKET = "channel-images"
 POST_IMAGE_BUCKET = "post-images"
 
 
-def storage_bucket(bucket: str):
-    """Storage client for a bucket that always uses the service key.
+def storage_client():
+    """Storage client that always uses the service key.
 
     current_app.supabase also signs users in, after which it may send storage
     requests with that user's token instead, so it isn't used here.
     """
     url, key = current_app.config["SUPABASE_URL"], current_app.config["SUPABASE_KEY"]
-    client = create_storage_client(
+    return create_storage_client(
         f"{url}/storage/v1",
         {"apikey": key, "Authorization": f"Bearer {key}"},
         is_async=False,
     )
-    return client.from_(bucket)
+
+
+def storage_bucket(bucket: str):
+    return storage_client().from_(bucket)
 
 
 def detect_image(data: bytes) -> Optional[Tuple[str, str]]:

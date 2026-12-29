@@ -69,7 +69,7 @@ function MessagesPage() {
   const showRightOnPhone = composing || Boolean(conversationId);
 
   return (
-    <div className="flex h-screen flex-col bg-white">
+    <div className={`flex h-dvh flex-col bg-white ${conversationId ? "" : "pb-24 sm:pb-0"}`}>
       <Header />
       <div className="flex min-h-0 flex-1">
         {/* Left: conversations */}
@@ -104,7 +104,7 @@ function MessagesPage() {
                 <t.icon className="h-4 w-4" />
                 {t.label}
                 {counts[t.id].unread > 0 && (
-                  <span className="rounded-full bg-green-600 px-1.5 text-[10px] font-semibold leading-4 text-white">
+                  <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold leading-4 text-white">
                     {counts[t.id].unread}
                   </span>
                 )}

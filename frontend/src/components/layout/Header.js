@@ -3,8 +3,6 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpen,
   MessageSquare,
-  Bell,
-  Moon,
   User,
   Menu,
   LogOut,
@@ -27,26 +25,24 @@ import {
 } from "../ui/Sheet";
 import Sidebar from "./SideBar";
 import { usePendingFriendRequests } from "../Friends/PendingRequestsBadge";
+import DarkModeLabel from "./DarkModeLabel";
+import { useDarkMode } from "../../utils/theme";
 import SearchBar from "./SearchBar";
-import { disconnectChatSocket } from "../../services/chatService";
+import SearchOverlay from "./SearchOverlay";
+import NotificationBell from "./NotificationBell";
 import { useChat } from "../../context/ChatContext";
-import { clearQueryCache } from "../../utils/queryCache";
+import { clearSession } from "../../utils/signOut";
 import { getUserProfile } from "../../services/profileService";
 import { generateAvatarSvg } from "../../utils/avatarUtils";
 
 function Header() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useDarkMode();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pendingRequests = usePendingFriendRequests();
-  const { unreadTotal: unreadMessages, togglePanel, panelOpen } = useChat();
+  const { unreadTotal: unreadMessages, panelOpen } = useChat();
   const onMessagesPage = location.pathname.startsWith("/messages");
-  // Desktop/tablet: full chat page. Phones (no room for it): the chat panel.
-  const openChat = () => {
-    if (window.matchMedia("(min-width: 640px)").matches) navigate("/messages");
-    else togglePanel();
-  };
   const [user, setUser] = useState({
     name: "",
     username: "",
@@ -97,10 +93,7 @@ function Header() {
 
   const handleSignOut = async () => {
     try {
-      localStorage.removeItem("jwt_token");
-      localStorage.removeItem("user");
-      disconnectChatSocket();
-      clearQueryCache(); // never show this account's data to the next user
+      clearSession();
       navigate("/signin");
     } catch (error) {
       console.error("Error signing out:", error);
@@ -140,12 +133,14 @@ function Header() {
             <SearchBar onNavigate={() => setIsMenuOpen(false)} />
           </div>
           <div className="flex items-center space-x-1 sm:space-x-4">
+            {/* Below md there is no room for the search box; this opens it full screen. */}
+            <SearchOverlay />
             <Button
               variant="ghost"
               size="icon"
               aria-label={unreadMessages ? `Messages, ${unreadMessages} unread` : "Messages"}
-              onClick={openChat}
-              className={`relative flex text-green-600 hover:bg-green-100 transition-colors duration-200 h-10 w-10 p-2 ${onMessagesPage || panelOpen ? "bg-green-100" : ""}`}
+              onClick={() => navigate("/messages")}
+              className={`relative hidden sm:flex text-green-600 hover:bg-green-100 transition-colors duration-200 h-10 w-10 p-2 ${onMessagesPage || panelOpen ? "bg-green-100" : ""}`}
             >
               <MessageSquare className="h-5 w-5" />
               {unreadMessages > 0 && (
@@ -154,13 +149,7 @@ function Header() {
                 </span>
               )}
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden sm:flex text-green-600 hover:bg-green-100 transition-colors duration-200 h-10 w-10 p-2"
-            >
-              <Bell className="h-5 w-5" />
-            </Button>
+            <NotificationBell />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -195,13 +184,16 @@ function Header() {
                   <User className="mr-2 h-4 w-4" />
                   Account
                 </DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer py-2 px-3 hover:bg-green-50 rounded-md transition-colors duration-200">
-                  <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center">
-                      <Moon className="mr-2 h-4 w-4" />
-                      Dark Mode
-                    </div>
-                  </div>
+                <DropdownMenuItem
+                  role="menuitemcheckbox"
+                  aria-checked={darkMode}
+                  className="cursor-pointer py-2 px-3 hover:bg-green-50 rounded-md transition-colors duration-200"
+                  onSelect={(e) => {
+                    e.preventDefault(); // keep the menu open to see the change
+                    setDarkMode(!darkMode);
+                  }}
+                >
+                  <DarkModeLabel on={darkMode} />
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -221,7 +213,7 @@ function Header() {
                   variant="ghost"
                   size="icon"
                   aria-label={pendingRequests ? `Open menu (${pendingRequests} friend requests)` : "Open menu"}
-                  className="relative lg:hidden text-green-600 hover:bg-green-100 transition-colors duration-200"
+                  className="relative hidden sm:inline-flex lg:hidden text-green-600 hover:bg-green-100 transition-colors duration-200"
                 >
                   <Menu className="h-6 w-6" />
                   {pendingRequests > 0 && (

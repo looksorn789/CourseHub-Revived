@@ -3,10 +3,9 @@ import React from "react";
 // Handwritten "marker" font, loaded in public/index.html
 const marker = { fontFamily: "'Caveat', 'Comic Sans MS', cursive" };
 
-// Off-white board with a faint green tint, a light grid,
+// Off-white board (a chalkboard in dark mode) with a faint green tint, a light grid,
 // and soft smudges where old notes were erased.
 const boardSurface = {
-  backgroundColor: "#f7fbf8",
   backgroundImage: [
     "radial-gradient(ellipse at 18% 28%, rgba(22, 163, 74, 0.07), transparent 45%)",
     "radial-gradient(ellipse at 82% 75%, rgba(21, 128, 61, 0.06), transparent 40%)",
@@ -34,7 +33,7 @@ function Magnet({ className = "" }) {
     <span
       className={`absolute -top-2 left-1/2 -translate-x-1/2 h-5 w-5 rounded-full bg-green-700 shadow-md ring-2 ring-green-900/20 ${className}`}
     >
-      <span className="absolute left-1 top-1 h-1.5 w-1.5 rounded-full bg-white/60" />
+      <span className="absolute left-1 top-1 h-1.5 w-1.5 rounded-full bg-snow/60" />
     </span>
   );
 }
@@ -71,7 +70,7 @@ export default function AboutWhiteboard() {
   return (
     <section
       id="about-section"
-      className="w-full py-12 md:py-24 lg:py-32 bg-gradient-to-b from-white to-green-50/60 dark:from-gray-900 dark:to-green-950"
+      className="w-full py-12 md:py-24 lg:py-32 bg-gradient-to-b from-white to-green-50/60"
     >
       <div className="container mx-auto px-4 md:px-6">
         {/* Frame */}
@@ -91,10 +90,10 @@ export default function AboutWhiteboard() {
 
           {/* Board surface */}
           <div
-            className="relative overflow-hidden rounded-lg px-6 py-10 md:px-12 md:py-14 shadow-inner"
+            className="relative overflow-hidden rounded-lg bg-[#f7fbf8] px-6 py-10 dark:bg-[#26332c] md:px-12 md:py-14 shadow-inner"
             style={boardSurface}
           >
-            <div className="pointer-events-none absolute inset-0" style={glare} />
+            <div className="pointer-events-none absolute inset-0 dark:opacity-5" style={glare} />
 
             <div className="relative">
               {/* Title */}

@@ -40,7 +40,7 @@ export default function JoinSection() {
   return (
     <section
       id="join-section"
-      className="w-full py-12 md:py-24 lg:py-32 bg-green-50/60 dark:bg-green-950"
+      className="w-full py-12 md:py-24 lg:py-32 bg-green-50/60"
     >
       <div className="container mx-auto px-4 md:px-6">
         <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-gradient-to-br from-green-800 via-green-700 to-green-600 px-6 py-14 text-center shadow-2xl shadow-green-900/30 md:px-16 md:py-20">
@@ -52,7 +52,7 @@ export default function JoinSection() {
           <div className="relative mx-auto flex max-w-2xl flex-col items-center">
             {user ? (
               <>
-                <span className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
+                <span className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-snow/15 ring-1 ring-white/25 backdrop-blur">
                   <LayoutDashboard className="h-7 w-7 text-white" />
                 </span>
                 <h2 className="text-3xl font-bold tracking-tighter text-white sm:text-5xl">
@@ -72,7 +72,7 @@ export default function JoinSection() {
               </>
             ) : (
               <>
-                <span className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-sm font-medium text-green-50 ring-1 ring-white/25 backdrop-blur">
+                <span className="mb-5 inline-flex items-center gap-2 rounded-full bg-snow/15 px-4 py-1.5 text-sm font-medium text-green-50 ring-1 ring-white/25 backdrop-blur">
                   <span className="h-2 w-2 rounded-full bg-lime-300 animate-pulse" />
                   Your classmates are already here
                 </span>

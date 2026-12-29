@@ -7,7 +7,7 @@ import { useChat } from "../../context/ChatContext";
 import SearchService from "../../services/searchService";
 import { avatarDataUrl } from "../../utils/avatarUtils";
 import { defaultShareMessage, postShareUrl } from "../../utils/share";
-import { Avatar, myId, nameOf, titleOf, avatarOf } from "../chat/ChatPanel";
+import { Avatar, myId, nameOf, titleOf, avatarOf } from "../chat/chatHelpers";
 
 async function copyText(text) {
   try {
@@ -203,14 +203,15 @@ export default function ShareModal({ post, open, onOpenChange }) {
   };
 
   const sendToChat = (target) => {
+    // The attached post card already says what the default text says.
     close();
-    chat?.openPanel({ ...target, draft: { text: message, post } });
+    chat?.openPanel({ ...target, draft: { text: message.trim() === defaultShareMessage(post, url).trim() ? "" : message, post } });
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto bg-white sm:max-w-[480px]"
+        className="w-[calc(100vw-2rem)] max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto bg-white sm:max-w-[480px]"
         onClick={(e) => e.stopPropagation()}
       >
         <DialogTitle className="text-xl font-bold text-gray-900">Share post</DialogTitle>

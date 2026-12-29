@@ -91,7 +91,7 @@ function ForumGrid() {
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         <p className="text-lg font-semibold text-gray-800">No channels yet</p>
         <p className="mt-2 text-sm text-gray-500">
-          Be the first to start one with "Create Channel" in the menu.
+          Be the first to start one with the Create Channel button.
         </p>
       </div>
     );

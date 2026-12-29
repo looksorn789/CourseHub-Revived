@@ -22,6 +22,7 @@ import ShareModal from "./ShareModal";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import TextareaAutosize from "react-textarea-autosize";
+import SaveButton from "./SaveButton";
 import { generateAvatarSvg } from "../../utils/avatarUtils";
 import { getUserProfile } from "../../services/profileService";
 
@@ -268,10 +269,10 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
           Full view of post and comments
         </DialogDescription>
         {/* Header */}
-        <div className="flex-shrink-0 sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-gray-100 py-4 px-6">
+        <div className="flex-shrink-0 sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-gray-100 py-4 px-4 sm:px-6">
           <div className="flex justify-between items-center max-w-3xl mx-auto">
-            <div className="flex items-center gap-4">
-              <button type="button" onClick={openAuthor} aria-label={`${post.author.name}'s profile`} className="relative rounded-full">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <button type="button" onClick={openAuthor} aria-label={`${post.author.name}'s profile`} className="relative shrink-0 rounded-full">
                 <div className="absolute inset-0 bg-gradient-to-br from-green-400 to-green-600 rounded-full blur-sm opacity-50" />
                 <Avatar className="h-12 w-12 border-2 border-white relative">
                   <AvatarImage src={post.author.image} />
@@ -280,7 +281,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                   </AvatarFallback>
                 </Avatar>
               </button>
-              <div>
+              <div className="min-w-0">
                 <button
                   type="button"
                   onClick={openAuthor}
@@ -288,12 +289,12 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                 >
                   {post.author.name}
                 </button>
-                <div className="flex items-center text-sm text-gray-500 mt-0.5">
-                  <Hash className="h-4 w-4 mr-1 text-green-500" />
+                <div className="flex flex-wrap items-center text-sm text-gray-500 mt-0.5">
+                  <Hash className="h-4 w-4 mr-1 shrink-0 text-green-500" />
                   <button
                     type="button"
                     onClick={openChannel}
-                    className="font-medium hover:text-green-600 hover:underline underline-offset-2 transition-colors duration-200"
+                    className="min-w-0 max-w-[12rem] truncate font-medium hover:text-green-600 sm:max-w-none hover:underline underline-offset-2 transition-colors duration-200"
                   >
                     {post.author.channel}
                   </button>
@@ -318,10 +319,10 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
         </div>
 
         <ScrollArea className="flex-grow">
-          <div className="px-6 py-8">
+          <div className="px-4 py-6 sm:px-6 sm:py-8">
             <div className="max-w-3xl mx-auto space-y-6">
               <div className="space-y-4">
-                <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
                   {post.title}
                 </h1>
 
@@ -346,8 +347,8 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                 <PostImageGrid images={post.images} className="mt-4" />
               </div>
 
-              <div className="flex items-center justify-between py-4">
-                <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center justify-between py-4">
+                <div className="flex items-center gap-1 sm:gap-6">
                   <ReactionBar post={post} size="lg" />
                   <Button
                     variant="ghost"
@@ -357,14 +358,17 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                     <span className="text-gray-600">{comments.length}</span>
                   </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  aria-label="Share post"
-                  className="rounded-full hover:bg-gray-100"
-                  onClick={() => setShareOpen(true)}
-                >
-                  <Share2 className="h-5 w-5 text-green-600" />
-                </Button>
+                <div className="flex items-center">
+                  <Button
+                    variant="ghost"
+                    aria-label="Share post"
+                    className="rounded-full hover:bg-gray-100"
+                    onClick={() => setShareOpen(true)}
+                  >
+                    <Share2 className="h-5 w-5 text-green-600" />
+                  </Button>
+                  <SaveButton post={post} className="text-green-600 hover:bg-gray-100" iconClassName="h-5 w-5" />
+                </div>
                 <ShareModal post={post} open={shareOpen} onOpenChange={setShareOpen} />
               </div>
 
@@ -437,7 +441,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
           </div>
         </ScrollArea>
 
-        <div className="flex-shrink-0 sticky bottom-0 bg-white/80 backdrop-blur-lg border-t border-gray-100 py-4 px-6">
+        <div className="flex-shrink-0 sticky bottom-0 bg-white/80 backdrop-blur-lg border-t border-gray-100 py-4 px-4 sm:px-6">
           <div className="flex items-start gap-4 max-w-3xl mx-auto">
             <Avatar className="h-12 w-12 border-2 border-white relative">
               {currentUser.avatarUrl ? (

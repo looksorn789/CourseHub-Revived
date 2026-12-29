@@ -14,7 +14,7 @@ import { EditChannelModal } from './EditChannelModal';
 import { applyPostImageChanges } from '../posts/PostImages';
 import { transformPost } from '../../utils/postTransform';
 import { getCached, invalidateCached, setCached } from '../../utils/queryCache';
-import { DEFAULT_CHANNEL_BANNER, DEFAULT_CHANNEL_ICON } from './ChannelImagePicker';
+import { ChannelImageHoverEdit, DEFAULT_CHANNEL_BANNER, DEFAULT_CHANNEL_ICON } from './ChannelImagePicker';
 import { forumService } from '../../services/forumService';
 import PostService from '../../services/postService';
 import { getUserProfile } from '../../services/profileService';
@@ -24,11 +24,11 @@ import { generateAvatarSvg } from '../../utils/avatarUtils';
 const LoadingState = () => (
   <div className="max-w-7xl mx-auto px-4 py-8">
     <div className="animate-pulse">
-      <div className="w-full h-80 bg-gray-200 rounded-3xl mb-16"></div>
+      <div className="w-full h-60 sm:h-72 lg:h-80 bg-gray-200 rounded-3xl mb-16"></div>
       <div className="flex justify-between items-center mb-8">
         <div className="flex items-center space-x-4">
-          <div className="w-36 h-36 bg-gray-200 rounded-full"></div>
-          <div className="h-8 w-64 bg-gray-200 rounded"></div>
+          <div className="h-20 w-20 shrink-0 sm:h-36 sm:w-36 bg-gray-200 rounded-full"></div>
+          <div className="h-8 w-40 sm:w-64 bg-gray-200 rounded"></div>
         </div>
       </div>
     </div>
@@ -410,7 +410,7 @@ export function ChannelProfile() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="relative mb-16">
+      <div className="relative">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -421,22 +421,32 @@ export function ChannelProfile() {
             alt={`${channelData.name} Banner`}
             fetchpriority="high"
             decoding="async"
-            className="w-full h-44 sm:h-64 lg:h-80 object-cover rounded-3xl shadow-lg bg-green-100"
+            className="w-full h-60 sm:h-72 lg:h-80 object-cover rounded-3xl shadow-lg bg-green-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/30 to-transparent rounded-3xl"></div>
+          {channelData.viewer.can_edit && (
+            <ChannelImageHoverEdit kind="banner" channelId={channelData._id} onSaved={handleChannelSaved} className="rounded-3xl pb-32" />
+          )}
         </motion.div>
         <motion.div 
-          className="absolute -bottom-10 left-4 right-4 sm:-bottom-12 sm:left-8 flex items-end space-x-3 sm:space-x-6"
+          // Clicks beside the icon go through to the banner.
+          className="pointer-events-none absolute -bottom-12 left-4 right-4 sm:left-8 flex items-end space-x-3 sm:space-x-6"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.5 }}
         >
-          <Avatar className="h-20 w-20 sm:h-28 sm:w-28 lg:h-36 lg:w-36 shrink-0 border-4 border-white shadow-lg rounded-full">
-            <AvatarImage src={channelData.profileImage} alt={channelData.name} />
-            <AvatarFallback>{channelData.name[0]}</AvatarFallback>
-          </Avatar>
-          <div className="mb-4 min-w-0">
-            <h1 className="truncate text-2xl sm:text-4xl lg:text-5xl font-bold text-white shadow-sm mb-1 sm:mb-2">{channelData.name}</h1>
+          <div className="pointer-events-auto relative shrink-0 rounded-full">
+            <Avatar className="h-28 w-28 sm:h-32 sm:w-32 lg:h-36 lg:w-36 border-4 border-white shadow-lg rounded-full">
+              <AvatarImage src={channelData.profileImage} alt={channelData.name} />
+              <AvatarFallback>{channelData.name[0]}</AvatarFallback>
+            </Avatar>
+            {channelData.viewer.can_edit && (
+              <ChannelImageHoverEdit kind="avatar" channelId={channelData._id} onSaved={handleChannelSaved} className="m-1 rounded-full" />
+            )}
+          </div>
+          {/* The margin keeps the white text on the banner, above its bottom edge. */}
+          <div className="mb-14 min-w-0">
+            <h1 className="line-clamp-2 text-2xl leading-tight sm:text-4xl lg:text-5xl font-bold text-white shadow-sm mb-1 sm:mb-2">{channelData.name}</h1>
             <div className="flex items-center text-sm text-white/80">
               <Hash className="h-4 w-4 mr-1" />
               <span>{channelData.category}</span>
@@ -445,19 +455,23 @@ export function ChannelProfile() {
         </motion.div>
       </div>
 
-      <div className="flex flex-wrap justify-end items-center gap-2 sm:gap-3 mt-14 sm:mt-20 mb-6 sm:mb-8">
-        {channelData.viewer.is_owner && (
-          <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
-            You own this channel
-          </span>
-        )}
+      <div className="mt-3 mb-6 flex flex-col gap-3 sm:mt-4 sm:mb-10 sm:flex-row sm:items-center sm:justify-end">
+        {/* On phones this row sits beside the overhanging icon. */}
+        <div className="flex min-h-10 items-start justify-end sm:min-h-0">
+          {channelData.viewer.is_owner && (
+            <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
+              You own this channel
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:flex">
         <Button
           type="button"
           aria-pressed={isPinned}
           disabled={pinBusy}
           onClick={togglePin}
           title={isPinned ? "Unpin from your dashboard" : "Pin to your dashboard"}
-          className={`px-4 py-2 rounded-full text-sm sm:text-base font-semibold flex items-center border transition-colors ${
+          className={`h-11 px-4 rounded-full text-base font-semibold flex items-center border transition-colors ${
             isPinned
               ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
               : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
@@ -468,7 +482,7 @@ export function ChannelProfile() {
         </Button>
         {channelData.viewer.can_edit ? (
           <Button
-            className="px-5 sm:px-6 py-2 rounded-full text-base sm:text-lg font-semibold flex items-center bg-green-600 text-white hover:bg-green-700"
+            className="h-11 px-4 sm:px-6 rounded-full text-base font-semibold flex items-center bg-green-600 text-white hover:bg-green-700"
             onClick={() => setIsEditOpen(true)}
           >
             <Pencil className="w-5 h-5 mr-2" />
@@ -476,7 +490,7 @@ export function ChannelProfile() {
           </Button>
         ) : (
         <Button
-          className={`px-5 sm:px-6 py-2 rounded-full text-base sm:text-lg font-semibold transition-all duration-300 flex items-center space-x-2 ${
+          className={`h-11 px-4 sm:px-6 rounded-full text-base font-semibold transition-all duration-300 flex items-center space-x-2 ${
             isJoined
               ? 'bg-green-100 text-green-800 hover:bg-green-200'
               : 'bg-green-600 text-white hover:bg-green-700'
@@ -496,6 +510,7 @@ export function ChannelProfile() {
           )}
         </Button>
         )}
+        </div>
       </div>
       <EditChannelModal
         channel={channelData}
@@ -591,7 +606,7 @@ export function ChannelProfile() {
       />
 
       <motion.div 
-        className={`fixed bottom-8 right-8 transition-all duration-300 ${scrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        className={`fixed bottom-28 right-6 sm:bottom-8 sm:right-8 transition-all duration-300 ${scrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         initial={{ y: 100 }}
         animate={{ y: scrolled ? 0 : 100 }}
         transition={{ duration: 0.3 }}

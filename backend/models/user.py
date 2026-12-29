@@ -109,6 +109,7 @@ class UserModel:
         self,
         email: str,
         username: str,
+        *,
         supabase_user_id: str = None,
         verified: bool = False,
         verification_code: str = None,
