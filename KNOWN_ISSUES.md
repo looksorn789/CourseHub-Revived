@@ -21,7 +21,7 @@ It shows the number of likes, but pressing it doesn't add one.
 - **Where:** `frontend/src/components/comments/Comment.js`. The button has no
   click handler.
 - **Fix:** connect it to `CommentService.toggleLike`. The backend route,
-  `POST /<comment_id>/like` in `backend/routes/comment.py`, already exists.
+  `POST /<comment_id>/like` in `backend/routes/comments.py`, already exists.
 
 ### The Help Center doesn't say how to change your password while signed in
 It only covers a forgotten password, so CourseAi can't answer this well either.
