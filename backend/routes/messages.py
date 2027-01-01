@@ -17,6 +17,7 @@ from utils.chat_files import (
     store_attachment,
     with_links,
 )
+from utils.cleanup import post_snapshot
 from utils.helpers import get_user_id, serialize_mongo_doc
 
 messages_bp = Blueprint("messages_bp", __name__)
@@ -70,9 +71,7 @@ def _shared_post_snapshot(post_id: str, sender_id: str, conv: dict):
     profile = author.get("profile") or {}
     return {
         "post_id": oid,
-        "title": post.get("title", "")[:150],
-        "excerpt": (post.get("content") or "")[:160],
-        "image": (post.get("images") or [None])[0],
+        **post_snapshot(post),
         "forum": {"name": (post.get("forum") or {}).get("name"), "slug": (post.get("forum") or {}).get("slug")},
         "author": {
             "username": author.get("username"),

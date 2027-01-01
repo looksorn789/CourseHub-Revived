@@ -5,6 +5,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.friend_request import FriendRequest, RequestStatus
 from models.user import UserModel
 from utils.helpers import get_user_id
+from utils.privacy import can_see, friend_ids, visible_profile
 
 friend_request_bp = Blueprint('friend_request_bp', __name__)
 
@@ -51,6 +52,7 @@ def get_pending_requests():
         # Get user details for each request
         user_model = UserModel(current_app.db, current_app.supabase)
         formatted_requests = []
+        friends = friend_ids(current_app.db, user_id)
         for req in requests:
             sender = user_model.find_by_id(str(req["sender_id"]))
             if sender:
@@ -59,7 +61,7 @@ def get_pending_requests():
                     "sender": {
                         "id": str(sender["_id"]),
                         "username": sender.get("username"),
-                        "profile": sender.get("profile")
+                        "profile": visible_profile(sender, user_id, friends)
                     },
                     "created_at": req["created_at"]
                 })
@@ -128,6 +130,7 @@ def get_sent_requests():
         # Get user details for each request
         user_model = UserModel(current_app.db, current_app.supabase)
         formatted_requests = []
+        friends = friend_ids(current_app.db, user_id)
         for req in requests:
             receiver = user_model.find_by_id(str(req["receiver_id"]))
             if receiver:
@@ -136,7 +139,7 @@ def get_sent_requests():
                     "receiver": {
                         "id": str(receiver["_id"]),
                         "username": receiver.get("username"),
-                        "profile": receiver.get("profile")
+                        "profile": visible_profile(receiver, user_id, friends)
                     },
                     "created_at": req["created_at"]
                 })
@@ -207,6 +210,12 @@ def friendship_status(user_id):
                 status = "sent" if req["sender_id"] == me_oid else "received"
                 request_id = str(req["_id"])
 
+        # The count is hidden (None) unless this person's settings allow it.
+        user = current_app.db["users"].find_one({"_id": other}, {"privacy": 1})
+        if not user:
+            return jsonify({"error": "User not found"}), 404
+        if not can_see(user, "friend_count", me, {other} if status == "friends" else set()):
+            friend_count = None
         return jsonify({"status": status, "request_id": request_id, "friend_count": friend_count})
     except Exception as e:
         return jsonify({"error": str(e)}), 500

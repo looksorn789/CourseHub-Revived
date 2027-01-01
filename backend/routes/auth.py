@@ -131,6 +131,8 @@ def signup():
             ),
             400,
         )
+    if user_model.username_taken(username):
+        return jsonify({"message": "That username is already taken"}), 409
 
     verification_code, verification_code_expiry = _new_verification_code()
 

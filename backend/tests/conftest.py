@@ -45,7 +45,7 @@ with mock.patch("pymongo.MongoClient", _fake_mongo), mock.patch(
     import app as app_module
 
 from routes import auth as auth_routes
-from utils import auth_security, cache
+from utils import auth_security, cache, cleanup, storage
 
 
 def make_token(user="ann", key=None, algorithm="HS256", **claims):
@@ -124,6 +124,8 @@ def clean_state(app, monkeypatch):
     for method in ("get", "post", "put", "delete"):
         monkeypatch.setattr(auth_routes.requests, method, no_network)
     monkeypatch.setattr(auth_routes.boto3, "client", no_network)
+    for module in (cleanup, storage):
+        monkeypatch.setattr(module, "storage_bucket", no_network)
 
 
 @pytest.fixture
@@ -137,3 +139,13 @@ def users(db):
         )
         for name in ("ann", "bob")
     }
+
+
+@pytest.fixture
+def deleted_files(monkeypatch):
+    """Fake file storage; lists the files that were deleted."""
+    deleted = []
+    bucket = SimpleNamespace(remove=deleted.extend)
+    for module in (cleanup, storage):
+        monkeypatch.setattr(module, "storage_bucket", lambda _name: bucket)
+    return deleted

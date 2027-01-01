@@ -1,6 +1,15 @@
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.user import UserModel
+from utils.helpers import get_user_id, serialize_mongo_doc
+from utils.privacy import (
+    clean_settings,
+    friend_ids,
+    people_search_query,
+    person,
+    privacy_settings,
+    visible_profile,
+)
 
 profile_bp = Blueprint('profile_bp', __name__)
 
@@ -94,94 +103,65 @@ def get_user_profile():
             "username": user_data.get("username"),
             "profile": user_data.get("profile", {}),
             "profileCompleted": user_data.get("profile_completed", False),
+            "privacy": privacy_settings(user_data),
         }
 
         return jsonify(response_data), 200
 
     except Exception as e:
         return handle_error(e, "Error retrieving user profile")
+
+def _profile_response(user):
+    """Someone's profile, limited to what the signed-in user may see."""
+    viewer_id = get_user_id(get_jwt_identity())
+    if not user or not viewer_id:
+        return jsonify({"error": "User not found"}), 404
+    return jsonify({
+        "_id": str(user["_id"]),
+        "username": user.get("username"),
+        "profile": visible_profile(user, viewer_id, friend_ids(current_app.db, viewer_id)),
+    }), 200
+
 
 @profile_bp.route("/user/<user_id>", methods=["GET"])
 @jwt_required()
 def get_user_by_id(user_id):
     """Get user profile by ID"""
     try:
-        user_model = UserModel(current_app.db, current_app.supabase)
-        user_data = user_model.find_by_id(user_id)
-
-        if not user_data:
-            return jsonify({
-                "error": "User not found",
-                "details": "No user found with the provided ID"
-            }), 404
-
-        response_data = {
-            "_id": str(user_data["_id"]),
-            "email": user_data.get("email"),
-            "username": user_data.get("username"),
-            "profile": {
-                "first_name": user_data.get("profile", {}).get("first_name", ""),
-                "last_name": user_data.get("profile", {}).get("last_name", ""),
-                "bio": user_data.get("profile", {}).get("bio", ""),
-                "school": user_data.get("profile", {}).get("school", ""),
-                "major": user_data.get("profile", {}).get("major", ""),
-                "graduation_date": user_data.get("profile", {}).get("graduation_date"),
-                "avatar_config": user_data.get("profile", {}).get("avatar_config", {
-                    "style": "adventurer",
-                    "seed": user_data.get("username", "anonymous"),
-                    "options": {}
-                }),
-                "interests": user_data.get("profile", {}).get("interests", []),
-                "awards": user_data.get("profile", {}).get("awards", []),
-                "clubs": user_data.get("profile", {}).get("clubs", []),
-                "certifications": user_data.get("profile", {}).get("certifications", []),
-            }
-        }
-
-        return jsonify(response_data), 200
-
+        return _profile_response(UserModel(current_app.db, current_app.supabase).find_by_id(user_id))
     except Exception as e:
         return handle_error(e, "Error retrieving user profile")
 
+
 @profile_bp.route("/user/username/<username>", methods=["GET"])
+@jwt_required()
 def get_user_by_username(username):
     """Get user profile by username"""
     try:
-        user_model = UserModel(current_app.db, current_app.supabase)
-        user_data = user_model.find_by_username(username)
-
-        if not user_data:
-            return jsonify({
-                "error": "User not found",
-                "details": "No user found with the provided username"
-            }), 404
-
-        response_data = {
-            "_id": str(user_data["_id"]),
-            "username": user_data.get("username"),
-            "profile": {
-                "first_name": user_data.get("profile", {}).get("first_name", ""),
-                "last_name": user_data.get("profile", {}).get("last_name", ""),
-                "bio": user_data.get("profile", {}).get("bio", ""),
-                "school": user_data.get("profile", {}).get("school", ""),
-                "major": user_data.get("profile", {}).get("major", ""),
-                "graduation_date": user_data.get("profile", {}).get("graduation_date"),
-                "avatar_config": user_data.get("profile", {}).get("avatar_config", {
-                    "style": "adventurer",
-                    "seed": user_data.get("username", "anonymous"),
-                    "options": {}
-                }),
-                "interests": user_data.get("profile", {}).get("interests", []),
-                "awards": user_data.get("profile", {}).get("awards", []),
-                "clubs": user_data.get("profile", {}).get("clubs", []),
-                "certifications": user_data.get("profile", {}).get("certifications", []),
-            }
-        }
-
-        return jsonify(response_data), 200
-
+        return _profile_response(UserModel(current_app.db, current_app.supabase).find_by_username(username))
     except Exception as e:
         return handle_error(e, "Error retrieving user profile")
+
+
+@profile_bp.route("/privacy", methods=["PATCH"])
+@jwt_required()
+def update_privacy():
+    """Change who can see parts of your profile. Returns all settings."""
+    try:
+        settings, error = clean_settings(request.get_json(silent=True))
+        if error:
+            return jsonify({"error": error}), 400
+        user = current_app.db["users"].find_one_and_update(
+            {"supabase_id": get_jwt_identity()},
+            {"$set": {f"privacy.{key}": value for key, value in settings.items()}},
+            projection={"privacy": 1},
+            return_document=True,
+        )
+        if not user:
+            return jsonify({"error": "User not found"}), 404
+        return jsonify({"privacy": privacy_settings(user)}), 200
+    except Exception as e:
+        return handle_error(e, "Error saving privacy settings")
 
 
 @profile_bp.route("/user", methods=["PUT", "PATCH"])
@@ -227,7 +207,7 @@ def update_user_profile():
         )
 
         if error:
-            return jsonify({"error": "Validation failed", "details": error}), 400
+            return jsonify({"error": error}), 400
 
         return (
             jsonify({"message": "Profile updated successfully", "data": updated_data}),
@@ -238,39 +218,31 @@ def update_user_profile():
         return handle_error(e, "Error updating user profile")
 
 @profile_bp.route("/users/search", methods=["GET"])
+@jwt_required()
 def search_users():
     """Search users by name, username, school, or major"""
     try:
-        query = request.args.get('q', '').strip()
+        query = request.args.get('q', '').strip()[:100]
         if not query:
             return jsonify({
                 "success": False,
                 "error": "Search query is required"
             }), 400
 
-        user_model = UserModel(current_app.db, current_app.supabase)
-        results = user_model.search_users(query)
-
-        users = [{
-            "_id": str(user["_id"]),
-            "username": user.get("username"),
-            "profile": {
-                "first_name": user.get("profile", {}).get("first_name"),
-                "last_name": user.get("profile", {}).get("last_name"),
-                "school": user.get("profile", {}).get("school"),
-                "major": user.get("profile", {}).get("major"),
-                "bio": user.get("profile", {}).get("bio"),
-                "avatar_config": user.get("profile", {}).get("avatar_config"),
-            }
-        } for user in results]
-
+        viewer_id = get_user_id(get_jwt_identity())
+        if not viewer_id:
+            return jsonify({"success": False, "error": "User not found"}), 404
+        db = current_app.db
+        friends = friend_ids(db, viewer_id)
+        found = db["users"].find(people_search_query(query, viewer_id, friends)).limit(20)
         return jsonify({
             "success": True,
-            "data": users
+            "data": serialize_mongo_doc([person(user, viewer_id, friends) for user in found])
         })
 
     except Exception as e:
         return handle_error(e, "Error searching users")
+
 
 # Error handlers
 @profile_bp.errorhandler(400)

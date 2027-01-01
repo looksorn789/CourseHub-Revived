@@ -1,10 +1,26 @@
+from bson import ObjectId
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.comment import Comment
 from routes.post import visible_post
+from utils.cleanup import delete_comments
 from utils.helpers import serialize_mongo_doc, get_user_id
 
 comment_bp = Blueprint('comment_bp', __name__)
+
+MAX_COMMENT_LENGTH = 5000
+
+
+def _content_error(data):
+    """A 400 response if the comment's text is missing or too long, else None."""
+    content = data.get("content")
+    if isinstance(content, str) and 0 < len(content.strip()) <= MAX_COMMENT_LENGTH:
+        return None
+    return jsonify({
+        "success": False,
+        "error": f"Comments must be 1 to {MAX_COMMENT_LENGTH} characters",
+    }), 400
+
 
 def _mark_liked_comments(comment_model, comments, user_id):
     """Set "liked" on each comment and reply for the signed-in user."""
@@ -101,6 +117,9 @@ def create_comment(post_id):
                 "success": False,
                 "error": "No data provided"
             }), 400
+        content_error = _content_error(data)
+        if content_error:
+            return content_error
 
         if not visible_post(post_id, user_id):
             return jsonify({"success": False, "error": "Post not found"}), 404
@@ -166,6 +185,9 @@ def create_reply(comment_id):
                 "success": False,
                 "error": "No data provided"
             }), 400
+        content_error = _content_error(data)
+        if content_error:
+            return content_error
 
         # Get parent comment for post_id
         comment_model = Comment(current_app.db, current_app.supabase)
@@ -230,9 +252,15 @@ def update_comment(comment_id):
                 "success": False,
                 "error": "Content is required"
             }), 400
+        content_error = _content_error(data)
+        if content_error:
+            return content_error
 
         current_app.logger.debug(f"Updating comment/reply: {comment_id}")
         comment_model = Comment(current_app.db, current_app.supabase)
+        comment = comment_model.find_by_id(comment_id)
+        if not comment or not visible_post(comment["post_id"], user_id):
+            return jsonify({"success": False, "error": "Comment not found"}), 404
         updated_comment, error = comment_model.update_comment(
             comment_id,
             user_id,
@@ -272,14 +300,14 @@ def delete_comment(comment_id):
             }), 404
 
         current_app.logger.debug(f"Deleting comment/reply: {comment_id}")
-        comment_model = Comment(current_app.db, current_app.supabase)
-        success, error = comment_model.delete_comment(comment_id, user_id)
-
-        if not success:
+        comment = Comment(current_app.db, current_app.supabase).find_by_id(comment_id)
+        if not comment or comment["user_id"] != user_id:
             return jsonify({
                 "success": False,
-                "error": error
+                "error": "Comment not found or unauthorized"
             }), 400
+        # With its replies and all their likes.
+        delete_comments(current_app.db, {"_id": ObjectId(comment_id)})
 
         return jsonify({
             "success": True,

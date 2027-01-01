@@ -3,6 +3,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.friend_request import FriendRequest
 from models.user import UserModel
 from utils.helpers import get_user_id
+from utils.privacy import visible_profile
 
 friends_bp = Blueprint('friends_bp', __name__)
 
@@ -27,7 +28,7 @@ def get_friends():
                 formatted_friends.append({
                     "_id": str(friend["_id"]),
                     "username": friend.get("username"),
-                    "profile": friend.get("profile")
+                    "profile": visible_profile(friend, user_id, friends)
                 })
 
         return jsonify({"friends": formatted_friends})

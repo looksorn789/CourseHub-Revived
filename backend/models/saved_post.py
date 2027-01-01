@@ -41,6 +41,3 @@ class SavedPosts:
             [("created_at", DESCENDING), ("_id", DESCENDING)]
         )
         return [r["post_id"] for r in rows]
-
-    def delete_for_post(self, post_id: ObjectId) -> None:
-        self.collection.delete_many({"post_id": post_id})

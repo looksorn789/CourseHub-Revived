@@ -12,6 +12,7 @@ from models.forum import ForumStatus, ForumVisibility
 from models.friend_request import RequestStatus
 from routes.forum import visible_forum
 from routes.search import hidden_forum_ids
+from utils.cleanup import delete_posts, update_shares
 from utils.cache import popular_tags as popular_tags_cache
 from utils.helpers import serialize_mongo_doc, get_user_id
 from utils.storage import POST_IMAGE_BUCKET, read_image_upload, remove_images, upload_image
@@ -129,6 +130,28 @@ def get_post(post_id):
         return jsonify({"success": False, "error": "Error retrieving post"}), 500
 
 
+def clean_post_edit(data):
+    """(fields to save, None) or (None, error)."""
+    update_data = {}
+    if "title" in data:
+        update_data["title"] = bleach.clean(str(data["title"]).strip())
+    if "content" in data:
+        update_data["content"] = bleach.clean(
+            str(data["content"]).strip(),
+            tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
+            strip=True
+        )
+    if "type" in data:
+        update_data["type"] = str(data["type"]).strip()
+        if update_data["type"] not in [t.value for t in PostType]:
+            return None, f"Type must be one of: {', '.join(t.value for t in PostType)}"
+    if "tags" in data:
+        if not isinstance(data["tags"], list):
+            return None, "Tags must be a list"
+        update_data["tags"] = [bleach.clean(str(tag)) for tag in data["tags"]][:5]
+    return update_data, None
+
+
 @post_bp.route("/<post_id>", methods=["PUT", "PATCH"])
 @jwt_required()
 def update_post(post_id):
@@ -159,6 +182,9 @@ def update_post(post_id):
                 "success": False,
                 "error": "Unauthorized to update this post"
             }), 403
+        # E.g. they left a private channel: they can delete it, not add to it.
+        if not visible_post(post_id, user_id):
+            return jsonify({"success": False, "error": "Post not found"}), 404
 
         # Get and validate request data
         data = request.get_json()
@@ -169,25 +195,9 @@ def update_post(post_id):
                 "details": "Request body is empty"
             }), 400
 
-        # Clean input data
-        update_data = {}
-        if "title" in data:
-            update_data["title"] = bleach.clean(str(data["title"]).strip())
-        if "content" in data:
-            update_data["content"] = bleach.clean(
-                str(data["content"]).strip(),
-                tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
-                strip=True
-            )
-        if "type" in data:
-            post_type = str(data["type"]).strip()
-            if post_type not in [t.value for t in PostType]:
-                return jsonify({
-                    "success": False,
-                    "error": "Invalid post type",
-                    "details": f"Type must be one of: {', '.join(t.value for t in PostType)}"
-                }), 400
-            update_data["type"] = post_type
+        update_data, error = clean_post_edit(data)
+        if error:
+            return jsonify({"success": False, "error": error, "details": error}), 400
 
         # Update post
         success, error = post_model.update_post(post_id, update_data, user_id)
@@ -198,6 +208,9 @@ def update_post(post_id):
                 "error": "Failed to update post",
                 "details": error
             }), 400
+
+        update_shares(current_app.db, post["_id"])
+        popular_tags_cache.clear()
 
         # Get updated post
         updated_post = post_model.find_by_id(post_id)
@@ -276,19 +289,9 @@ def delete_post(post_id):
                 "error": "Unauthorized to delete this post"
             }), 403
 
-        # Delete post
-        success, error = post_model.delete_post(post_id)
-        if success:
-            remove_images(POST_IMAGE_BUCKET, post.get("images", []))
-            PostReactions(current_app.db).delete_for_post(post["_id"])
-            SavedPosts(current_app.db).delete_for_post(post["_id"])
-
-        if not success:
-            return jsonify({
-                "success": False,
-                "error": "Failed to delete post",
-                "details": error
-            }), 400
+        # With its photos, comments, reactions, saves and chat shares.
+        delete_posts(current_app.db, {"_id": post["_id"]})
+        popular_tags_cache.clear()
 
         return jsonify({
             "success": True,
@@ -466,6 +469,7 @@ def upload_post_image(post_id):
             remove_images(POST_IMAGE_BUCKET, [image_url])
             return jsonify({"success": False, "error": f"A post can have up to {MAX_POST_IMAGES} photos"}), 400
 
+        update_shares(current_app.db, post["_id"])
         images = collection.find_one({"_id": post["_id"]}, {"images": 1}).get("images", [])
         return jsonify({"success": True, "image_url": image_url, "images": images}), 201
 
@@ -492,6 +496,7 @@ def delete_post_image(post_id):
             {"$pull": {"images": image_url}, "$set": {"updated_at": datetime.utcnow()}},
         )
         remove_images(POST_IMAGE_BUCKET, [image_url])
+        update_shares(current_app.db, post["_id"])
         images = collection.find_one({"_id": post["_id"]}, {"images": 1}).get("images", [])
         return jsonify({"success": True, "images": images})
 

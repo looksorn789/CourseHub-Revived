@@ -1,3 +1,4 @@
+import re
 import traceback
 from datetime import datetime
 from typing import Optional, Dict, Tuple
@@ -8,9 +9,12 @@ from flask_jwt_extended import jwt_required, get_jwt_identity, verify_jwt_in_req
 from pymongo import WriteConcern
 from models.forum import Forum, ForumRole, ForumStatus, ForumVisibility, ForumCategory
 from models.user import UserModel
+from routes.search import visible_forums_query
 import bleach
+from utils.cleanup import delete_channel, sync_channel_shares
 from utils.helpers import get_user_id
 from utils.cache import hidden_forums as hidden_forums_cache
+from utils.cache import popular_tags as popular_tags_cache
 from utils.storage import CHANNEL_IMAGE_BUCKET, read_image_upload, remove_images, upload_image
 
 
@@ -103,6 +107,15 @@ def validate_forum_data(data: Dict) -> Tuple[bool, Optional[str]]:
     return True, None
 
 
+def _optional_user_id() -> Optional[str]:
+    """The signed-in user's id, or None on routes that also work signed out."""
+    try:
+        verify_jwt_in_request(optional=True)
+        return get_user_id(get_jwt_identity())
+    except Exception:  # invalid/expired token: treat as signed out
+        return None
+
+
 def _viewer_info(forum: Dict) -> Dict:
     """Membership/permissions of the signed-in user for a forum, if any."""
     viewer = {"is_member": False, "role": None, "is_owner": False, "can_edit": False, "is_pinned": False}
@@ -140,11 +153,9 @@ PIN_FORUM_FIELDS = {"name": 1, "slug": 1, "avatar_url": 1, "category": 1, "membe
 def visible_forum(forum_id: str, user_id: str) -> Optional[Dict]:
     """Active forum the user may see (public, or private and a member)."""
     try:
-        return current_app.db["forums"].find_one({
-            "_id": ObjectId(forum_id),
-            "status": ForumStatus.ACTIVE.value,
-            "$or": [{"visibility": {"$ne": ForumVisibility.PRIVATE.value}}, {"members.user_id": user_id}],
-        }, {"_id": 1})
+        return current_app.db["forums"].find_one(
+            {"_id": ObjectId(forum_id), **visible_forums_query(user_id)}, {"_id": 1}
+        )
     except InvalidId:
         return None
 
@@ -163,11 +174,7 @@ def list_pinned_forums():
         user_id = str(user["_id"])
         found = {
             f["_id"]: f for f in current_app.db["forums"].find(
-                {
-                    "_id": {"$in": pinned},
-                    "status": ForumStatus.ACTIVE.value,
-                    "$or": [{"visibility": {"$ne": ForumVisibility.PRIVATE.value}}, {"members.user_id": user_id}],
-                },
+                {"_id": {"$in": pinned}, **visible_forums_query(user_id)},
                 PIN_FORUM_FIELDS,
             )
         }
@@ -251,7 +258,7 @@ def suggested_forums():
 
 @forum_bp.route("/", methods=["GET"])
 def list_forums():
-    """Get list of forums with filtering and pagination"""
+    """Channels the viewer may see, with filtering and pagination (Explore)"""
     try:
         page = int(request.args.get("page", 1))
         per_page = min(int(request.args.get("per_page", 10)), 50)
@@ -263,16 +270,15 @@ def list_forums():
         forum_model = Forum(current_app.db, current_app.supabase)
 
         # Build query
-        query = {"status": ForumStatus.ACTIVE.value}
+        viewer_id = _optional_user_id()
+        query = visible_forums_query(viewer_id)
         if category:
             query["category"] = category
         if tag:
             query["tags"] = tag
         if search:
-            query["$or"] = [
-                {"name": {"$regex": search, "$options": "i"}},
-                {"description": {"$regex": search, "$options": "i"}},
-            ]
+            pattern = {"$regex": re.escape(search), "$options": "i"}
+            query["$and"] = [{"$or": [{"name": pattern}, {"description": pattern}]}]
 
         # Build sort
         sort_options = {
@@ -291,12 +297,6 @@ def list_forums():
 
         # Per-forum flags for the signed-in viewer (if any); the member list
         # itself is never returned.
-        try:
-            verify_jwt_in_request(optional=True)
-            identity = get_jwt_identity()
-        except Exception:  # invalid/expired token: treat as signed out
-            identity = None
-        viewer_id = get_user_id(identity) if identity else None
         for forum in forums:
             members = forum.pop("members", None) or []
             forum["is_member"] = bool(viewer_id) and any(m.get("user_id") == viewer_id for m in members)
@@ -469,7 +469,8 @@ def get_forum(forum_identifier):
         if not forum:
             forum = forum_model.find_by_slug(forum_identifier)
 
-        if not forum:
+        # Private channels look the same as missing ones to non-members.
+        if not forum or not visible_forum(str(forum["_id"]), _optional_user_id()):
             return jsonify({"error": "Forum not found"}), 404
 
         # Increment view count without waiting for the write (w=0).
@@ -544,10 +545,8 @@ def update_forum(forum_id):  # pylint: disable=too-many-branches
                 update_data["rules"] = bleach.clean(str(data["rules"]))
             if "category" in data:
                 update_data["category"] = str(data["category"]).strip()
-            if "avatar_url" in data:
-                update_data["avatar_url"] = bleach.clean(str(data["avatar_url"]))
-            if "banner_url" in data:
-                update_data["banner_url"] = bleach.clean(str(data["banner_url"]))
+            # Images only change through /images/<kind>: a URL typed in here could
+            # point at another channel's file, which would be deleted with it.
         except Exception as e:
             return (
                 jsonify(
@@ -565,6 +564,10 @@ def update_forum(forum_id):  # pylint: disable=too-many-branches
 
         if not success:
             return jsonify({"success": False, "error": error}), 400
+
+        hidden_forums_cache.clear()
+        if {"name", "visibility"} & set(update_data):
+            sync_channel_shares(current_app.db, ObjectId(forum_id))
 
         # Get updated forum
         updated_forum = forum_model.find_by_id(forum_id)
@@ -747,25 +750,24 @@ def update_member_role(forum_id, member_id):
 @forum_bp.route("/<forum_id>", methods=["DELETE"])
 @jwt_required()
 def delete_forum(forum_id):
-    """Delete a forum (admin only)"""
-    hidden_forums_cache.clear()  # memberships/visibility may change
+    """Delete a channel and everything in it (owner only)"""
     try:
         user_id = get_user_id(get_jwt_identity())
         if not user_id:
             return jsonify({"error": "User not found"}), 404
 
-        # Validate user role and forum access
-        _forum, error = validate_forum_access(forum_id, user_id, ForumRole.ADMIN.value)
-        if error:
-            return jsonify({"error": error}), 403
+        forum = Forum(current_app.db, current_app.supabase).find_by_id(forum_id)
+        owner = bool(forum) and str(forum.get("creator_id")) == user_id
+        if not owner:
+            if forum and visible_forum(forum_id, user_id):
+                return jsonify({"error": "Only the channel owner can delete it"}), 403
+            return jsonify({"error": "Forum not found"}), 404
 
-        # Delete the forum
-        forum_model = Forum(current_app.db, current_app.supabase)
-        success = forum_model.delete_forum(forum_id)
-        error = None if success else "Failed to delete forum"
-
-        if not success:
-            return jsonify({"error": error}), 400
+        try:
+            delete_channel(current_app.db, forum)
+        finally:  # even if it stopped halfway, the channel is already hidden
+            for cache in (hidden_forums_cache, popular_tags_cache):
+                cache.clear()
 
         return jsonify({"message": "Forum deleted successfully", "success": True}), 200
 

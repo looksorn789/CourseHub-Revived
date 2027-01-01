@@ -22,8 +22,6 @@ PUBLIC_ROUTES = {
     ("GET", "/api/forums/"),
     ("GET", "/api/forums/<forum_identifier>"),
     ("GET", "/api/posts/forum/<forum_id>"),
-    ("GET", "/api/profile/user/username/<username>"),
-    ("GET", "/api/profile/users/search"),
 }
 
 

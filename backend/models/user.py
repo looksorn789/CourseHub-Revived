@@ -309,9 +309,14 @@ class UserModel:
     ) -> Tuple[Dict, Optional[str]]:
         """Update user profile with validation"""
         try:
-            # Validate email format if provided
-            if email and not re.match(self.EMAIL_PATTERN, email):
-                return None, "Invalid email format"
+            current = self.collection.find_one({"supabase_id": supabase_id}, {"email": 1})
+            if not current:
+                return None, "User not found"
+
+            # Supabase signs people in with its own copy of the email, so
+            # changing only ours would lock them out of their account.
+            if email and email.strip().lower() != (current.get("email") or "").lower():
+                return None, "Your email can't be changed"
 
             # Validate username if provided
             if username and not re.match(r"^[a-zA-Z0-9_]{3,20}$", username):
@@ -319,6 +324,9 @@ class UserModel:
                     None,
                     "Username must be 3-20 characters, alphanumeric and underscores only",
                 )
+
+            if username and self.username_taken(username, current["_id"]):
+                return None, "That username is already taken"
 
             # Validate profile data
             is_patch = not all(
@@ -332,8 +340,6 @@ class UserModel:
 
             update_data = {"updated_at": datetime.utcnow()}
 
-            if email:
-                update_data["email"] = email
             if username:
                 update_data["username"] = username
 
@@ -419,6 +425,11 @@ class UserModel:
             print(f"Error getting user by supabase_id: {e}")
             return None
 
+    def username_taken(self, username: str, by_other_than=None) -> bool:
+        return bool(self.collection.find_one(
+            {"username": username, "_id": {"$ne": by_other_than}}, {"_id": 1}
+        ))
+
     def find_by_username(self, username: str):
         """Find user by username"""
         try:
@@ -426,32 +437,3 @@ class UserModel:
         except Exception as e:
             print(f"Error finding user by username: {e}")
             return None
-
-    def search_users(self, query: str, limit: int = 20):
-        """Search users by name, username, school, or major"""
-        try:
-            # text index if it doesn't exist
-            self.collection.create_index([
-                ("username", "text"),
-                ("profile.first_name", "text"),
-                ("profile.last_name", "text"),
-                ("profile.school", "text"),
-                ("profile.major", "text")
-            ])
-
-            # search query
-            search_query = {
-                "$or": [
-                    {"username": {"$regex": query, "$options": "i"}},
-                    {"profile.first_name": {"$regex": query, "$options": "i"}},
-                    {"profile.last_name": {"$regex": query, "$options": "i"}},
-                    {"profile.school": {"$regex": query, "$options": "i"}},
-                    {"profile.major": {"$regex": query, "$options": "i"}}
-                ]
-            }
-
-            return list(self.collection.find(search_query).limit(limit))
-
-        except Exception as e:
-            print(f"Error searching users: {e}")
-            return []

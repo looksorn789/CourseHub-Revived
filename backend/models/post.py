@@ -161,7 +161,7 @@ class Post:
                         {
                             "$inc": {"post_count": 1},
                             "$set": {
-                                "last_activity": current_time,
+                                "last_active": current_time,
                                 "updated_at": current_time
                             }
                         },
@@ -293,43 +293,6 @@ class Post:
             return result.modified_count > 0
         except Exception:
             return False
-
-    def delete_post(self, post_id: str) -> Tuple[bool, Optional[str]]:
-        """Delete a post"""
-        try:
-            with self.collection.database.client.start_session() as session:
-                with session.start_transaction():
-                    post = self.find_by_id(post_id)
-                    if not post:
-                        return False, "Post not found"
-
-                    delete_result = self.collection.delete_one(
-                        {"_id": ObjectId(post_id)},
-                        session=session
-                    )
-
-                    if delete_result.deleted_count == 0:
-                        return False, "Failed to delete post"
-
-                    # Decrement forum post count in the forum collection
-                    forums_collection = self.collection.database.get_collection('forums')
-                    forum_update = forums_collection.update_one(
-                        {"_id": post["forum_id"]},
-                        {
-                            "$inc": {"post_count": -1},
-                            "$set": {"updated_at": datetime.utcnow()}
-                        },
-                        session=session
-                    )
-
-                    if forum_update.modified_count == 0:
-                        return False, "Failed to update forum post count"
-
-                    return True, None
-
-        except Exception as e:
-            current_app.logger.error(f"Error deleting post: {str(e)}")
-            return False, f"Error deleting post: {str(e)}"
 
     def list_posts_with_authors(
         self,
