@@ -115,7 +115,10 @@ api.interceptors.response.use(
       case 429:
         console.error("Too many requests:", error.response.data);
         return Promise.reject(
-          new Error("Too many requests. Please try again later."),
+          new Error(
+            error.response.data?.message ||
+              "Too many requests. Please try again later.",
+          ),
         );
 
       case 500:

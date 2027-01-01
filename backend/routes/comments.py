@@ -1,22 +1,15 @@
 from flask import Blueprint, request, jsonify, current_app
-from flask_jwt_extended import jwt_required, get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.comment import Comment
+from routes.post import visible_post
 from utils.helpers import serialize_mongo_doc, get_user_id
 
 comment_bp = Blueprint('comment_bp', __name__)
 
-def _mark_liked_comments(comment_model, comments):
-    """Set "liked" on each comment and reply for the signed-in user, if any."""
+def _mark_liked_comments(comment_model, comments, user_id):
+    """Set "liked" on each comment and reply for the signed-in user."""
     if not comments:
-        return  # nothing to mark; skip the user and likes lookups
-    if not verify_jwt_in_request(optional=True):
-        return
-    supabase_user_id = get_jwt_identity()
-    if not supabase_user_id:
-        return
-    user_id = get_user_id(supabase_user_id)
-    if not user_id:
-        return
+        return  # nothing to mark; skip the likes lookup
 
     # Get all comment IDs (including replies)
     comment_ids = []
@@ -33,9 +26,16 @@ def _mark_liked_comments(comment_model, comments):
 
 
 @comment_bp.route('/post/<post_id>/comments', methods=['GET'])
+@jwt_required()
 def get_comments(post_id):
-    """Get comments with threads for a post"""
+    """Get comments with threads for a post the signed-in user may see"""
     try:
+        user_id = get_user_id(get_jwt_identity())
+        if not user_id:
+            return jsonify({"success": False, "error": "User not found"}), 404
+        if not visible_post(post_id, user_id):
+            return jsonify({"success": False, "error": "Post not found"}), 404
+
         page = int(request.args.get("page", 1))
         per_page = min(int(request.args.get("per_page", 20)), 50)
         sort_by = request.args.get("sort", "recent")
@@ -54,7 +54,7 @@ def get_comments(post_id):
         current_app.logger.debug(f"Found {len(comments)} comments")
 
         try:
-            _mark_liked_comments(comment_model, comments)
+            _mark_liked_comments(comment_model, comments, user_id)
         except Exception as e:
             current_app.logger.warning(f"Error processing likes: {str(e)}")
 

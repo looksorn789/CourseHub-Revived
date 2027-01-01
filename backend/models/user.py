@@ -169,8 +169,15 @@ class UserModel:
         if "_id" in user_data:
             user_data["_id"] = str(user_data["_id"])
 
-        user_data.pop("verification_code", None)
-        user_data.pop("verification_code_expiry", None)
+        for private_field in (
+            "password",
+            "password_reset_id",
+            "sessions_valid_after",
+            "verification_attempts",
+            "verification_code",
+            "verification_code_expiry",
+        ):
+            user_data.pop(private_field, None)
 
         return user_data
 

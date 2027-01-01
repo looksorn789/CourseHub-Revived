@@ -319,7 +319,7 @@ def _own_post_or_error(post_id):
     return post, None
 
 
-def _visible_post(post_id, user_id):
+def visible_post(post_id, user_id):
     """The post if the user may see it (not in a hidden forum), else None."""
     try:
         oid = ObjectId(post_id)
@@ -342,7 +342,7 @@ def react_to_post(post_id):
         reaction = str((request.get_json(silent=True) or {}).get("type") or "")
         if reaction not in REACTION_TYPES:
             return jsonify({"success": False, "error": "Unknown reaction"}), 400
-        post = _visible_post(post_id, user_id)
+        post = visible_post(post_id, user_id)
         if not post:
             return jsonify({"success": False, "error": "Post not found"}), 404
         counts, mine = PostReactions(current_app.db).react(post["_id"], ObjectId(user_id), reaction)
@@ -359,7 +359,7 @@ def remove_post_reaction(post_id):
         user_id = get_user_id(get_jwt_identity())
         if not user_id:
             return jsonify({"success": False, "error": "User not found"}), 404
-        post = _visible_post(post_id, user_id)
+        post = visible_post(post_id, user_id)
         if not post:
             return jsonify({"success": False, "error": "Post not found"}), 404
         counts, mine = PostReactions(current_app.db).remove(post["_id"], ObjectId(user_id))
@@ -379,7 +379,7 @@ def save_post(post_id):
             return jsonify({"success": False, "error": "User not found"}), 404
         saving = request.method == "PUT"
         # Removing works even if the channel has since become private.
-        if saving and not _visible_post(post_id, user_id):
+        if saving and not visible_post(post_id, user_id):
             return jsonify({"success": False, "error": "Post not found"}), 404
         saved_posts = SavedPosts(current_app.db)
         change = saved_posts.save if saving else saved_posts.remove
@@ -765,43 +765,6 @@ def list_forum_posts(forum_id):
             "error": "Error retrieving posts",
             "details": str(e)
         }), 500
-
-@post_bp.route("/", methods=["GET"])
-@post_bp.route("", methods=["GET"])
-def get_all_posts():
-    try:
-        page = int(request.args.get("page", 1))
-        per_page = min(int(request.args.get("per_page", 20)), 50)
-        post_type = request.args.get("type")
-
-        post_model = Post(current_app.db, current_app.supabase)
-        query = {}
-        if post_type:
-            query["type"] = post_type
-
-        total = post_model.collection.count_documents(query)
-        posts = list(
-            post_model.collection.find(query)
-            .sort("created_at", -1)
-            .skip((page - 1) * per_page)
-            .limit(per_page)
-        )
-
-        serialized_posts = serialize_mongo_doc(posts)
-
-        return jsonify({
-            "data": {
-                "posts": serialized_posts,
-                "total": total,
-                "page": page,
-                "per_page": per_page,
-                "total_pages": (total + per_page - 1) // per_page
-            }
-        }), 200
-
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
 
 # Error handlers
 @post_bp.errorhandler(400)
