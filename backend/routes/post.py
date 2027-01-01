@@ -10,6 +10,7 @@ from models.post_reaction import REACTION_TYPES, PostReactions
 from models.saved_post import SavedPosts
 from models.forum import ForumStatus, ForumVisibility
 from models.friend_request import RequestStatus
+from routes.forum import visible_forum
 from routes.search import hidden_forum_ids
 from utils.cache import popular_tags as popular_tags_cache
 from utils.helpers import serialize_mongo_doc, get_user_id
@@ -26,6 +27,8 @@ def create_post(forum_id):
         user_id = get_user_id(get_jwt_identity())
         if not user_id:
             return jsonify({"success": False, "error": "User not found"}), 404
+        if not visible_forum(forum_id, user_id):
+            return jsonify({"success": False, "error": "Forum not found"}), 404
 
         # Get and validate request data
         data = request.get_json()

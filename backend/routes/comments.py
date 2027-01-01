@@ -102,6 +102,9 @@ def create_comment(post_id):
                 "error": "No data provided"
             }), 400
 
+        if not visible_post(post_id, user_id):
+            return jsonify({"success": False, "error": "Post not found"}), 404
+
         # Prepare comment data
         comment_data = {
             "post_id": post_id,
@@ -168,7 +171,7 @@ def create_reply(comment_id):
         comment_model = Comment(current_app.db, current_app.supabase)
         parent_comment = comment_model.find_by_id(comment_id)
 
-        if not parent_comment:
+        if not parent_comment or not visible_post(parent_comment["post_id"], user_id):
             return jsonify({
                 "success": False,
                 "error": "Parent comment not found"
@@ -305,6 +308,9 @@ def toggle_like(comment_id):
 
         current_app.logger.debug(f"Toggling like for comment/reply: {comment_id}")
         comment_model = Comment(current_app.db, current_app.supabase)
+        comment = comment_model.find_by_id(comment_id)
+        if not comment or not visible_post(comment["post_id"], user_id):
+            return jsonify({"success": False, "error": "Comment not found"}), 404
         success, message = comment_model.toggle_like(comment_id, user_id)
 
         if not success:

@@ -137,7 +137,7 @@ MAX_PINNED = 10
 PIN_FORUM_FIELDS = {"name": 1, "slug": 1, "avatar_url": 1, "category": 1, "member_count": 1}
 
 
-def _visible_forum(forum_id: str, user_id: str) -> Optional[Dict]:
+def visible_forum(forum_id: str, user_id: str) -> Optional[Dict]:
     """Active forum the user may see (public, or private and a member)."""
     try:
         return current_app.db["forums"].find_one({
@@ -188,7 +188,7 @@ def pin_forum(forum_id):
         user_id = get_user_id(get_jwt_identity())
         if not user_id:
             return jsonify({"error": "User not found"}), 404
-        if not _visible_forum(forum_id, user_id):
+        if not visible_forum(forum_id, user_id):
             return jsonify({"error": "Forum not found"}), 404
         users = current_app.db["users"]
         users.update_one({"_id": ObjectId(user_id)}, {"$pull": {"pinned_forums": ObjectId(forum_id)}})
@@ -693,6 +693,9 @@ def manage_membership(forum_id):
             return jsonify({"error": "Forum not found"}), 404
 
         if action == "join":
+            # Private channels can't be joined by guessing or looking up an id.
+            if not visible_forum(forum_id, user_id):
+                return jsonify({"error": "Forum not found"}), 404
             success, error = forum_model.add_member(forum_id, user_id)
         elif str(forum.get("creator_id")) == user_id:
             return jsonify({"error": "The channel owner can't leave their own channel"}), 400
