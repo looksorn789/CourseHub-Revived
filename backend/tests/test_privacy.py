@@ -159,3 +159,11 @@ def test_private_channels(get, db, users, no_posts, user, visible):
         assert ("Secret club" in body) is visible, path
         assert "Open club" in body
         assert "No member list" not in body
+
+
+def test_search_by_full_name(client, get, ann):
+    assert names(get("/profile/users/search?q=ann lee")) == ["ann"]
+    assert names(get("/profile/users/search?q=lee physics")) == ["ann"]
+    assert names(get("/profile/users/search?q=ann smith")) == []
+    set_privacy(client, education="friends")
+    assert names(get("/profile/users/search?q=ann physics")) == []

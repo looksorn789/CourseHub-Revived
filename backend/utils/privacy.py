@@ -97,17 +97,18 @@ def findable_query(viewer_id, friends) -> dict:
 
 
 def people_search_query(text, viewer_id, friends) -> dict:
-    """Matches name and username, and school and major only where the viewer
-    may see them: otherwise searching a school would reveal who goes there."""
-    pattern = {"$regex": re.escape(text), "$options": "i"}
+    """Every word must match the name or username, or the school or major where
+    the viewer may see them: otherwise searching a school would reveal who
+    goes there."""
     education_visible = {"$or": [
         {"privacy.education": {"$in": [None, "everyone"]}},
         {"privacy.education": "friends", "_id": {"$in": list(friends)}},
         {"_id": ObjectId(viewer_id)},
     ]}
-    return {"$and": [
-        findable_query(viewer_id, friends),
-        {"$or": [
+
+    def matches(word):
+        pattern = {"$regex": re.escape(word), "$options": "i"}
+        return {"$or": [
             {"username": pattern},
             {"profile.first_name": pattern},
             {"profile.last_name": pattern},
@@ -115,5 +116,6 @@ def people_search_query(text, viewer_id, friends) -> dict:
                 education_visible,
                 {"$or": [{"profile.school": pattern}, {"profile.major": pattern}]},
             ]},
-        ]},
-    ]}
+        ]}
+
+    return {"$and": [findable_query(viewer_id, friends), *map(matches, text.split()[:8] or [text])]}

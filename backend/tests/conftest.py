@@ -17,6 +17,7 @@ os.environ.update(
     FRONTEND_URL="http://localhost:3000",
     EMAIL_FROM="test@example.com",
     AWS_REGION="us-east-1",
+    ANTHROPIC_API_KEY="test-anthropic-key",
     DEBUG="False",
 )
 

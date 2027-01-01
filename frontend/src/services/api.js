@@ -133,7 +133,7 @@ api.interceptors.response.use(
       default:
         console.error("API Error:", error.response.data);
         return Promise.reject(
-          new Error("An unexpected error occurred. Please try again."),
+          new Error(error.response.data?.message || "An unexpected error occurred. Please try again."),
         );
     }
   },

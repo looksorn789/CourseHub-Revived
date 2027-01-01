@@ -39,6 +39,9 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # CourseAi; it stays switched off while this is empty.
+      - key: ANTHROPIC_API_KEY
+        sync: false
 
   - type: web
     name: coursehub
