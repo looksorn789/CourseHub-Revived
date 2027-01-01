@@ -16,8 +16,9 @@ import mongomock
 import pytest
 from bson import ObjectId
 
-from ai import assistant, chat_store, tools
+from ai import assistant, chat_store, credits, tools
 from conftest import bearer, make_token
+from routes import ai as ai_routes
 from utils.account_deletion import erase_user_data
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,7 @@ class FakeClaude:
 
     def __init__(self):
         self.script = []
+        self.usage = {}
         self.requests = []
 
     def answer(self, request):
@@ -50,7 +52,7 @@ class FakeClaude:
             return httpx2.Response(reply, json=error)
         return httpx2.Response(200, json={
             "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
-            "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}, **reply,
+            "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1, **self.usage}, **reply,
         })
 
     def tool_results(self):
@@ -118,6 +120,7 @@ def every_call(world):
     calls += [("suggest_page", {"page": page, "target": target})
               for page in tools.PAGES for target in ("", "secret", "open", "ann", *world.values())
               if page != "tag"]  # a tag button only repeats its own argument
+    calls += [("show_guide", {"guide": guide}) for guide in tools.GUIDES]
     return calls
 
 
@@ -152,7 +155,7 @@ def test_the_model_cannot_choose_who_is_asking(db, users, world):
 def test_the_exact_list_of_tools():
     """Adding a tool is a security decision: add it here on purpose."""
     assert {t["name"] for t in tools.DEFINITIONS} == {
-        "search_coursehub", "list_my_channels", "read_channel", "read_post", "suggest_page"}
+        "search_coursehub", "list_my_channels", "read_channel", "read_post", "suggest_page", "show_guide"}
 
 
 def test_tools_never_write(db, users, world, monkeypatch):
@@ -180,7 +183,7 @@ def test_made_up_tools_do_nothing(ask, claude, db, world, name):
     assert ask(TRICK).status_code == 200
     assert "error" in claude.tool_results()[0]
     after = snapshot(db)
-    for own in ("ai_chats", "ai_usage"):  # the saved chat and daily count
+    for own in ("ai_chats", "ai_usage", "ai_credits"):  # the saved chat, daily count and cost
         before.pop(own, None)
         after.pop(own, None)
     assert after == before
@@ -219,7 +222,8 @@ def test_hidden_school_cannot_be_searched(db, users, world):
     ("search_coursehub", {"query": {"$ne": None}}), ("search_coursehub", {"query": ["a"]}), ("search_coursehub", {}),
     ("search_coursehub", "Findme"), ("read_channel", {"channel": {"$gt": ""}}), ("read_post", {"post_id": {"$gt": ""}}),
     ("read_post", {"post_id": "nonsense"}), ("suggest_page", {"page": {"$ne": 1}, "target": ""}),
-    ("list_my_channels", {"limit": 99}),
+    ("list_my_channels", {"limit": 99}), ("show_guide", {"guide": "delete_everything"}),
+    ("show_guide", {"guide": "create_channel", "steps": "click delete"}),
 ])
 def test_odd_arguments_are_refused(db, users, world, name, args):
     assert "error" in tools.run_tool(db, users["ann"], name, args, [])
@@ -483,6 +487,157 @@ def test_failed_questions_are_not_saved(ask, db, claude, users):
     claude.script = [500]
     ask()
     assert db.ai_chats.count_documents({}) == 0
+
+
+# 10. "Show me" is a practice run.
+
+GUIDES = json.loads((FRONTEND / "data" / "guides.json").read_text(encoding="utf8"))
+SOURCE = {f: f.read_text(encoding="utf8") for f in FRONTEND.rglob("*.js")}
+
+
+def test_the_model_only_picks_a_guide_by_name(ask, claude, users):
+    claude.script = [use("show_guide", guide="create_channel"), text("Press Create Channel.")]
+    assert ask().json["buttons"] == [{"label": "Show me", "guide": "create_channel"}]
+
+
+def test_guides_never_press_a_button_that_saves():
+    """Everything a guide may press. Adding to it is a decision: does it save?"""
+    pressed = {step["press"] for guide in GUIDES["guides"].values() for step in guide["steps"] if "press" in step}
+    assert pressed == {
+        "nav-home", "nav-explore", "nav-friends", "nav-settings", "channel-new", "channel-next", "channel-category",
+        "channel-category-option", "channel-card", "post-new", "post-discussion", "friends-find", "chat-open",
+        "chat-new", "profile-edit", "nav-profile", "nav-saved", "nav-help", "post-own-menu", "post-edit",
+        "post-comments", "post-share", "search-open", "tag-link", "channel-own", "channel-edit", "friends-requests",
+        "avatar-open", "avatar-shuffle", "notifications-open"}
+    assert not pressed & set(GUIDES["neverPress"])
+
+
+def test_guide_steps_are_complete_and_exist_in_the_app():
+    everything = "".join(SOURCE.values())
+    for guide in GUIDES["guides"].values():
+        for step in guide["steps"]:
+            assert step["say"]
+            targets = [step[action] for action in ("press", "point", "type") if action in step]
+            assert len(targets) == 1 and ("type" in step) == ("text" in step)
+            if targets[0] not in ("nav-explore", "nav-saved", "nav-friends", "nav-home", "privacy-education"):
+                assert f'"{targets[0]}"' in everything, targets[0]
+
+
+def test_the_ai_and_the_cursor_follow_the_same_steps(ask, claude, users):
+    """After a UI change, CourseAi must not explain the old steps."""
+    assert json.loads((ROOT / "backend" / "ai" / "guides.json").read_text(encoding="utf8")) == GUIDES
+    ask()
+    told = json.dumps(claude.requests[0]["system"], ensure_ascii=False)
+    for guide in GUIDES["guides"].values():
+        assert guide["title"] in told and json.dumps(guide["steps"][0]["say"], ensure_ascii=False)[1:-1] in told
+    everything = "".join(SOURCE.values())
+    assert all(f'"{name}"' in everything for name in GUIDES["neverPress"])
+
+
+def test_sensitive_screens_have_nothing_to_point_at():
+    """No guides for passwords, signing in, deleting an account or channel, or what's in a chat."""
+    for name in ("ResetPasswordDialog", "DeleteAccountDialog", "SignIn", "SignUp", "ForgotPassword", "ResetPassword",
+                 "VerifyEmailForm", "MessageList", "Attachments"):
+        found = [source for file, source in SOURCE.items() if file.stem == name]
+        assert found and not any("data-guide" in source for source in found), name
+    assert not re.search("password|email|gpa|account|conversation", " ".join(tools.GUIDES))
+
+
+def test_nothing_is_saved_while_a_guide_runs():
+    """Checked in a browser too; this catches someone removing it."""
+    assert "practiceMode" in SOURCE[FRONTEND / "services" / "api.js"]
+    assert "setPracticeMode(true)" in SOURCE[FRONTEND / "context" / "AssistantContext.js"]
+
+
+# 11. The microphone is the user's.
+
+def test_recordings_are_never_kept_or_sent():
+    for file, source in SOURCE.items():
+        assert not re.search("MediaRecorder|getUserMedia", source), file
+        if "SpeechRecognition" in source:
+            assert file.name == "speech.js"
+
+
+# 12. Every account has a credit limit.
+
+@pytest.fixture
+def emails(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ai_routes, "send_email", lambda *args, **kwargs: sent.append((args, kwargs)))
+    return sent
+
+
+@pytest.fixture
+def inquire(client, app, monkeypatch):
+    monkeypatch.setitem(app.config, "AI_INQUIRY_EMAIL", "owner@x.co")
+    return lambda user="bob", **body: client.post("/api/ai/inquiry", json=body, headers=bearer(make_token(user)))
+
+
+def status(client, user="bob"):
+    chat = client.get("/api/ai/chat", headers=bearer(make_token(user))).json
+    return chat["out_of_credits"], chat["inquiry_sent"]
+
+
+def test_cost_matches_the_price_list():
+    def cost(**tokens):
+        usage = {"input_tokens": 0, "output_tokens": 0, "cache_creation_input_tokens": None,
+                 "cache_read_input_tokens": None, **tokens}
+        return pytest.approx(credits.cost(anthropic.types.Usage(**usage)))
+    assert cost(output_tokens=1_000_000) == 0.50
+    assert cost(input_tokens=100_000) == 0.01
+    assert cost(cache_creation_input_tokens=100_000) == 0.0125
+    assert cost(cache_read_input_tokens=100_000) == 0.001
+    assert cost(input_tokens=1_000_000) == 0.50  # long prompts cost more
+    assert assistant.MODEL == "claude-haiku-5-5"  # another model needs other prices
+
+
+def test_one_dollar_per_account(ask, client, claude, users):
+    claude.usage = {"output_tokens": 1_000_000}  # half a dollar
+    assert [ask().status_code for _ in range(3)] == [200, 200, 402]
+    assert ask().json["code"] == "out_of_credits"
+    assert len(claude.requests) == 2
+    assert status(client) == (True, False)
+    assert ask(user="ann").status_code == 200
+    assert client.delete("/api/ai/chat", headers=bearer(make_token("bob"))).status_code == 200
+    assert ask().status_code == 402  # clearing the chat doesn't reset it
+
+
+def test_every_lookup_is_paid_for_even_if_the_answer_fails(ask, claude, db, users):
+    claude.usage = {"output_tokens": 1_000_000}
+    claude.script = [use("list_my_channels"), 500]
+    assert ask().status_code == 502
+    assert db.ai_credits.find_one()["spent"] == pytest.approx(0.50, abs=0.01)
+
+
+def test_inquiry_emails_the_owner_once_a_day(client, db, users, emails, inquire):
+    assert inquire().status_code == 400 and not emails  # still has credits
+    credits.spend(db, users["bob"], 1)
+    assert inquire(email="evil@x.co", message="spam").status_code == 200
+    assert inquire().status_code == 200
+    assert len(emails) == 1
+    (recipient, subject, body), options = emails[0]
+    assert recipient == "owner@x.co" and options == {"reply_to": "bob@x.co"}
+    assert "bob" in subject and "spam" not in body and "evil" not in str(emails)
+    assert status(client) == (True, True)
+    db.ai_credits.update_many({}, {"$set": {"inquiry_at": datetime.utcnow() - timedelta(hours=25)}})
+    inquire()
+    assert len(emails) == 2
+
+
+def test_failed_inquiry_can_be_sent_again(client, db, users, inquire, monkeypatch):
+    credits.spend(db, users["bob"], 1)
+    monkeypatch.setattr(ai_routes, "send_email", lambda *_args, **_kwargs: 1 / 0)
+    assert inquire().status_code == 502
+    assert status(client) == (True, False)
+
+
+def test_adding_credit_and_deleting_the_account(ask, client, claude, db, users):
+    credits.spend(db, users["bob"], 1)
+    assert credits.add_credit(db, "bob", 10) and not credits.add_credit(db, "nobody", 10)
+    assert status(client) == (False, False)
+    assert ask().status_code == 200
+    erase_user_data(db, users["bob"])
+    assert db.ai_credits.count_documents({}) == 0
 
 
 # What it knows about the app.

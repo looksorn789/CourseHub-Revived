@@ -40,6 +40,7 @@ function HelpPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search questions"
             aria-label="Search help questions"
+            data-guide="help-search"
             className="h-11 w-full rounded-full border border-gray-200 bg-white pl-10 pr-4 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
           />
         </div>

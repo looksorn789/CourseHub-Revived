@@ -45,6 +45,7 @@ export default function SearchOverlay() {
         variant="ghost"
         size="icon"
         aria-label="Search"
+        data-guide="search-open"
         aria-haspopup="dialog"
         onClick={show}
         className="h-10 w-10 text-green-600 hover:bg-green-100 md:hidden"
@@ -81,6 +82,7 @@ export default function SearchOverlay() {
                 autoComplete="off"
                 autoCorrect="off"
                 aria-label="Search people, channels and posts"
+                data-guide="search-box"
                 placeholder="Search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -126,7 +128,7 @@ export default function SearchOverlay() {
                     : "Type at least 2 letters to search people, channels and posts."}
               </p>
             ) : (
-              <div role="listbox" aria-label="Search results" className="space-y-6">
+              <div role="listbox" data-guide="search-results" aria-label="Search results" className="space-y-6">
                 {sections.map(({ name, items: rows }) => {
                   const SectionIcon = SECTION_ICONS[name];
                   return (

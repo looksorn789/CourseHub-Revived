@@ -103,6 +103,7 @@ function ForumGrid() {
         <Link
           key={forum._id}
           to={`/channel/${forum.slug}`}
+          data-guide="channel-card"
           className="group flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
         >
           <div className="relative h-32 bg-green-100">
@@ -125,7 +126,7 @@ function ForumGrid() {
             <div className="flex items-start justify-between gap-2">
               <h3 className="text-lg font-bold text-gray-900 group-hover:text-green-700">{forum.name}</h3>
               {forum.is_owner && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                <span data-guide="channel-own" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                   <Crown className="h-3 w-3" /> Owner
                 </span>
               )}
@@ -153,6 +154,7 @@ function ForumGrid() {
               {!forum.is_owner && (
                 <button
                   type="button"
+                  data-guide={forum.is_member ? "channel-leave" : "channel-join"}
                   disabled={busyId === forum._id}
                   onClick={(e) => toggleMembership(e, forum)}
                   className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-semibold transition disabled:opacity-60 ${

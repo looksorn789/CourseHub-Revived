@@ -91,6 +91,7 @@ export default function NotificationBell() {
           variant="ghost"
           size="icon"
           aria-label={total ? `Notifications, ${total} new` : "Notifications"}
+          data-guide="notifications-open"
           className={`relative h-10 w-10 p-2 text-green-600 transition-colors duration-200 hover:bg-green-100 ${open ? "bg-green-100" : ""}`}
         >
           {muted ? <BellOff className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
@@ -115,6 +116,7 @@ export default function NotificationBell() {
             role="switch"
             aria-checked={!muted}
             aria-label="Show notification count"
+            data-guide="notifications-mute"
             onClick={toggleMuted}
             className="inline-flex items-center gap-2 rounded-full text-xs font-medium text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
           >

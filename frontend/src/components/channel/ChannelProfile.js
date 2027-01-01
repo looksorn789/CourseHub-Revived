@@ -482,6 +482,7 @@ export function ChannelProfile() {
         <Button
           type="button"
           aria-pressed={isPinned}
+          data-guide="channel-pin"
           disabled={pinBusy}
           onClick={togglePin}
           title={isPinned ? "Unpin from your dashboard" : "Pin to your dashboard"}
@@ -498,6 +499,7 @@ export function ChannelProfile() {
           <Button
             className="h-11 px-4 sm:px-6 rounded-full text-base font-semibold flex items-center bg-green-600 text-white hover:bg-green-700"
             onClick={() => setIsEditOpen(true)}
+            data-guide="channel-edit"
           >
             <Pencil className="w-5 h-5 mr-2" />
             <span>Edit Channel</span>
@@ -561,6 +563,7 @@ export function ChannelProfile() {
               onClick={() => setIsPostModalOpen(true)}
             />
             <Button
+              data-guide="post-new"
               onClick={() => setIsPostModalOpen(true)}
               className="shrink-0 bg-green-600 text-white hover:bg-green-700 rounded-full px-4 sm:px-6 py-2 font-semibold transition-colors duration-300"
             >

@@ -21,6 +21,18 @@
       {
         "q": "What can CourseAi do?",
         "a": "CourseAi answers questions about CourseHub, finds channels, posts and people, and helps you study. It can only see what you can see, and it can't see chat messages or change anything. Your chat with it is deleted after a day without use, or when you press Clear chat."
+      },
+      {
+        "q": "Can CourseAi show me how to do something?",
+        "a": "Yes. Ask how to do something, such as creating a channel, and press Show me under the answer. A green cursor slowly walks through the steps, and you can have CourseAi talk you through it. It never saves or sends anything: it stops before the last button and leaves the form open, so you can carry on yourself. You can pause at any time, and it stops if you click elsewhere or switch tabs."
+      },
+      {
+        "q": "Can I talk to CourseAi?",
+        "a": "Yes. Press the microphone next to the message box on the CourseAi page and speak. You can mute your microphone or CourseAi's voice separately, or end the voice chat. Your browser turns your speech into text, which in some browsers, such as Chrome, happens on the browser maker's servers. CourseHub only receives the text. Listening works in Chrome, Edge and Safari."
+      },
+      {
+        "q": "What happens when I run out of AI credits?",
+        "a": "Every account can use CourseAi for free up to a limit. When you reach it, the CourseAi page is greyed out and you can press Send Inquiry to ask for more, which costs $10 a month. We'll answer by email. Everything else on CourseHub keeps working."
       }
     ]
   },

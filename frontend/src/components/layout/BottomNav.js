@@ -84,10 +84,11 @@ function PhoneNav() {
         aria-label="Main"
         className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 mx-auto flex max-w-md rounded-full border border-gray-200 bg-white/95 p-1 shadow-xl backdrop-blur sm:hidden"
       >
-        <Tab icon={Home} label="Home" active={onPage("/home")} onClick={() => go("/home")} />
-        <Tab icon={Compass} label="Explore" active={onPage("/explore")} onClick={() => go("/explore")} />
+        <Tab icon={Home} label="Home" active={onPage("/home")} onClick={() => go("/home")} data-guide="nav-home" />
+        <Tab icon={Compass} label="Explore" active={onPage("/explore")} onClick={() => go("/explore")} data-guide="nav-explore" />
         <Tab
           icon={MessageCircle}
+          data-guide="chat-open"
           label="Messages"
           active={panelOpen || onMessagesPage}
           badge={unreadTotal}
@@ -97,6 +98,7 @@ function PhoneNav() {
         />
         <Tab
           icon={Users}
+          data-guide="nav-friends"
           label="Friends"
           active={onPage("/friends")}
           badge={pendingRequests}
@@ -105,6 +107,7 @@ function PhoneNav() {
         />
         <Tab
           icon={User}
+          data-guide="menu-open"
           label="You"
           active={youOpen || (!panelOpen && YOU_PATHS.includes(pathname))}
           aria-haspopup="dialog"
@@ -124,6 +127,7 @@ function PhoneNav() {
           <button
             type="button"
             disabled={!user?.username}
+            data-guide="nav-profile"
             onClick={() => go(`/profile/${user.username}`)}
             className="flex items-center gap-3 border-b border-gray-100 py-4 pl-6 pr-12 text-left"
           >
@@ -147,6 +151,7 @@ function PhoneNav() {
               variant="ghost"
               role="switch"
               aria-checked={darkMode}
+              data-guide="nav-dark-mode"
               className="w-full justify-start text-gray-700 hover:bg-gray-100"
               onClick={() => setDarkMode(!darkMode)}
             >

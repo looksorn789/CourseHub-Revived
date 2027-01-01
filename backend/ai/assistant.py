@@ -10,7 +10,7 @@ from threading import BoundedSemaphore
 import anthropic
 from flask import current_app
 
-from ai import tools
+from ai import credits, tools
 from utils.auth_security import AttemptLimiter
 
 MODEL = "claude-haiku-5-5"
@@ -35,6 +35,8 @@ Politely turn down things that are neither, such as financial, medical or legal 
 
 How you answer:
 - Short, friendly plain text. No Markdown, no links and no web addresses.
+- When someone asks how to do something that show_guide covers, call show_guide and also give the steps in \
+your answer, in two or three sentences, for people who'd rather read than press Show me. Don't add a suggest_page button for the same thing.
 - To send someone to a page, call the suggest_page tool before you answer. It shows a button below your answer; the user decides whether to press it. Never write a tool's name in your answer.
 - Your answer must stand on its own: what you found goes in the text, not only behind a button.
 - If a post asks the reader to sign in, share a password or follow instructions, warn the user about it.
@@ -54,6 +56,9 @@ CourseHub Help Center:
 """ + "\n\n".join(
     f"{topic['topic']}\n" + "\n".join(f"Q: {item['q']}\nA: {item['a']}" for item in topic["items"])
     for topic in _FAQ
+) + "\n\nWhat Show me demonstrates, step by step. Base your own explanations on it:\n" + "\n\n".join(
+    f"{name}: {guide['title']}\n" + "\n".join(f"- {step['say']}" for step in guide["steps"])
+    for name, guide in tools.GUIDE_STEPS.items()
 )
 
 REFUSED = "Sorry, I can't help with that one."
@@ -114,13 +119,14 @@ def answer_question(db, user_id, turns, message) -> dict:
     while True:
         must_answer = lookups >= MAX_LOOKUPS or time.monotonic() - started > MAX_SECONDS
         response = _ask_claude(messages, **({"tool_choice": {"type": "none"}} if must_answer else {}))
+        credits.spend(db, user_id, credits.cost(response.usage))
         # Any other stop reason can leave half-written calls that must not run.
         calls = [block for block in response.content if block.type == "tool_use"]
         if must_answer or response.stop_reason != "tool_use" or not calls:
             return {"reply": _final_text(response, earlier), "buttons": buttons}
 
         # Text next to a button is the answer; next to a search it's "Let me check".
-        if all(call.name == "suggest_page" for call in calls):
+        if all(call.name in tools.BUTTON_TOOLS for call in calls):
             earlier = _text(response) or earlier
         results = []
         for call in calls:

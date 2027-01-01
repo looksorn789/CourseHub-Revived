@@ -24,6 +24,8 @@ import MessagesPage from "./pages/MessagesPage";
 import { ChatProvider } from "./context/ChatContext";
 import ChatWidget from "./components/chat/ChatWidget";
 import BottomNav from "./components/layout/BottomNav";
+import { AssistantProvider } from "./context/AssistantContext";
+import AssistantDock from "./components/assistant/AssistantDock";
 
 function App() {
   return (
@@ -36,10 +38,13 @@ function App() {
         toastOptions={{ style: { background: "rgb(var(--bg-white))", color: "rgb(var(--text-gray-900))" } }}
       />
       <ChatProvider>
+      <AssistantProvider>
       {/* Floating chat bubble + small chat panel (shared chat state). */}
       <ChatWidget />
       {/* Phones: floating tab bar. */}
       <BottomNav />
+      {/* CourseAi's captions, voice controls and "Show me" cursor. */}
+      <AssistantDock />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/signup" element={<SignUp />} />
@@ -145,6 +150,7 @@ function App() {
           }
         />
       </Routes>
+      </AssistantProvider>
       </ChatProvider>
     </Router>
   );

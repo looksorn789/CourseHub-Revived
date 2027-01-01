@@ -1,0 +1,214 @@
+{
+  "neverPress": ["channel-create", "channel-join", "post-create", "friend-add", "profile-save", "channel-leave", "channel-pin", "channel-save", "comment-send", "post-react", "post-save", "post-delete", "share-copy", "share-chat", "request-accept", "friend-remove", "avatar-use", "nav-dark-mode", "notifications-mute"],
+  "guides": {
+    "create_channel": {
+      "title": "Create a channel",
+      "steps": [
+        {"press": "nav-explore", "smallScreen": true, "say": "On this screen size, the button is on Explore, so let's go there."},
+        {"press": "channel-new", "say": "Press Create Channel to open the form."},
+        {"type": "channel-name", "text": "Biology Study Group", "say": "Give your channel a clear name, so classmates can find it."},
+        {"type": "channel-description", "text": "Share notes and help each other study.", "say": "Then describe what people will talk about there."},
+        {"press": "channel-next", "say": "Press Next to continue."},
+        {"press": "channel-category", "say": "Now choose a category."},
+        {"press": "channel-category-option", "say": "I'll pick the first one for this example."},
+        {"press": "channel-next", "say": "And press Next again."},
+        {"point": "channel-images", "say": "You can add an icon and a banner here, or skip this."},
+        {"point": "channel-create", "say": "This last button creates your channel, so I'll stop here. Go back to swap my example for your own details, then press it when you're ready."}
+      ]
+    },
+    "join_channel": {
+      "title": "Find and join a channel",
+      "steps": [
+        {"press": "nav-explore", "say": "Open Explore to see all the public channels."},
+        {"point": "channel-card", "say": "Each card is a channel. Press one to look inside first."},
+        {"point": "channel-join", "optional": true, "say": "Press Join to become a member. I'll leave that to you."}
+      ]
+    },
+    "write_post": {
+      "title": "Write a post",
+      "steps": [
+        {"press": "nav-explore", "say": "Posts live in channels, so let's pick one from Explore."},
+        {"press": "channel-card", "say": "I'll open this channel as an example."},
+        {"press": "post-new", "say": "Press Post to start writing."},
+        {"press": "post-discussion", "say": "Choose Question if you need an answer, or Discussion to start a conversation."},
+        {"type": "post-title", "text": "How do you study for finals?", "say": "Write a short, clear title."},
+        {"type": "post-content", "text": "I'd love to hear what works for you.", "say": "Then add the details. You can also add photos and tags further down."},
+        {"point": "post-create", "say": "Create Post publishes it, so I'll stop here. Replace my example with your own words, then press it when you're ready."}
+      ]
+    },
+    "find_friends": {
+      "title": "Find friends",
+      "steps": [
+        {"press": "nav-friends", "say": "Open the Friends page."},
+        {"press": "friends-find", "say": "Then open the Find Friends tab."},
+        {"point": "friends-search", "say": "Type someone's name or username here."},
+        {"point": "friend-add", "optional": true, "say": "Press Add to send a friend request. I'll leave that to you."}
+      ]
+    },
+    "send_message": {
+      "title": "Send a message",
+      "steps": [
+        {"press": "nav-home", "say": "You can message people from almost any page. Let's use Home."},
+        {"press": "chat-open", "say": "Open your messages here."},
+        {"press": "chat-new", "say": "Press the pencil to start a new chat."},
+        {"point": "chat-search", "say": "Find the person here, pick them and start the chat. Pick two or more people for a group."}
+      ]
+    },
+    "privacy": {
+      "title": "Hide your profile information",
+      "steps": [
+        {"press": "nav-settings", "say": "Open Settings."},
+        {"point": "privacy-card", "say": "Here's the Privacy section."},
+        {"point": "privacy-education", "say": "For each part of your profile, choose Everyone, Friends or Only me. This one covers your school and major."},
+        {"point": "privacy-search", "say": "Turn this off if you don't want strangers to find you in search. Changes here save right away."}
+      ]
+    },
+    "edit_profile": {
+      "title": "Edit your profile",
+      "steps": [
+        {"press": "nav-settings", "say": "Open Settings."},
+        {"press": "profile-edit", "say": "Press Edit Profile to unlock the form."},
+        {"point": "profile-bio", "say": "Now you can change your details, such as your bio."},
+        {"point": "profile-save", "say": "Press Save when you're done. The form is open, so go ahead."}
+      ]
+    },
+    "edit_post": {
+      "title": "Edit a post",
+      "steps": [
+        {"press": "nav-profile", "say": "Open your profile. Your own posts are listed there."},
+        {"press": "post-own-menu", "missing": "You haven't posted anything yet, so there's nothing to show here.", "say": "Press the three dots on your post."},
+        {"press": "post-edit", "say": "Choose Edit Post."},
+        {"point": "post-title", "say": "Change your title here, and the text, photos or tags below."},
+        {"point": "post-create", "say": "Press Save Changes when you're done. The form is open, so go ahead."}
+      ]
+    },
+    "delete_post": {
+      "title": "Delete a post",
+      "steps": [
+        {"press": "nav-profile", "say": "Open your profile. Your own posts are listed there."},
+        {"press": "post-own-menu", "missing": "You haven't posted anything yet, so there's nothing to show here.", "say": "Press the three dots on your post."},
+        {"point": "post-delete", "say": "Delete Post asks you to confirm first, because it can't be undone. I'll leave that to you."}
+      ]
+    },
+    "comment": {
+      "title": "Comment on a post",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"press": "post-comments", "missing": "Your Home feed has no posts yet. Join a channel first, then try this again.", "say": "Press the speech bubble to open the post and its comments."},
+        {"point": "comment-reply", "optional": true, "say": "To answer someone, press Reply under their comment."},
+        {"type": "comment-text", "text": "Thanks for sharing this!", "say": "To comment on the post itself, write here."},
+        {"point": "comment-send", "say": "This button posts your comment, so I'll stop here. Replace my example with your own words first."}
+      ]
+    },
+    "react": {
+      "title": "React to a post",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"point": "post-react", "missing": "Your Home feed has no posts yet. Join a channel first, then try this again.", "say": "Press React to leave a heart. With a mouse, rest on it to choose another emoji. On a touch screen, one tap shows them all. I'll leave that to you."}
+      ]
+    },
+    "save_post": {
+      "title": "Save a post for later",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"point": "post-save", "missing": "Your Home feed has no posts yet. Join a channel first, then try this again.", "say": "Press the bookmark to save a post. Press it again to remove it."},
+        {"press": "nav-saved", "say": "Your saved posts are all here."},
+        {"point": "saved-posts", "say": "Only you can see this page."}
+      ]
+    },
+    "share_post": {
+      "title": "Share a post",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"press": "post-share", "missing": "Your Home feed has no posts yet. Join a channel first, then try this again.", "say": "Press the share button on a post."},
+        {"point": "share-copy", "say": "Copy puts the link on your clipboard, so you can paste it anywhere."},
+        {"point": "share-chat", "say": "Or send it in a CourseHub chat, by email or on social media. The window is open, so go ahead."}
+      ]
+    },
+    "search": {
+      "title": "Search CourseHub",
+      "steps": [
+        {"press": "search-open", "smallScreen": true, "say": "Press the magnifying glass."},
+        {"type": "search-box", "text": "study", "say": "Type at least two letters to find people, channels and posts."},
+        {"point": "search-results", "optional": true, "say": "Matches show up here. Press one to open it."}
+      ]
+    },
+    "browse_tags": {
+      "title": "Browse posts by tag or topic",
+      "steps": [
+        {"press": "nav-home", "say": "Tags are shown on posts, so let's start on Home."},
+        {"press": "tag-link", "missing": "There are no posts with tags here yet. You can add tags when you write a post.", "say": "Press a tag."},
+        {"point": "tag-posts", "say": "Here are all the posts with that tag that you're allowed to see."}
+      ]
+    },
+    "pin_channel": {
+      "title": "Pin a channel",
+      "steps": [
+        {"press": "nav-explore", "say": "Open Explore."},
+        {"press": "channel-card", "say": "Open a channel. I'll use this one as an example."},
+        {"point": "channel-pin", "say": "Press Pin to keep this channel close at hand, and press it again to unpin it. I'll leave that to you."}
+      ]
+    },
+    "leave_channel": {
+      "title": "Leave a channel",
+      "steps": [
+        {"press": "nav-explore", "say": "Open Explore."},
+        {"point": "channel-leave", "missing": "You haven't joined a channel that you could leave. Owners can't leave their own channel.", "say": "A channel you've joined has a Joined button. Press it to leave. I'll leave that to you."}
+      ]
+    },
+    "edit_channel": {
+      "title": "Edit your channel or its images",
+      "steps": [
+        {"press": "nav-explore", "say": "Open Explore."},
+        {"press": "channel-own", "missing": "You don't own a channel yet. You can create one with Create Channel.", "say": "Your own channels have an Owner badge. I'll open one."},
+        {"press": "channel-edit", "say": "Press Edit Channel."},
+        {"point": "channel-edit-name", "say": "Change the name here. The description, category, rules and images are below."},
+        {"point": "channel-save", "say": "Save changes updates the channel for everyone, so I'll stop here. The form is open, so go ahead."}
+      ]
+    },
+    "friend_requests": {
+      "title": "Answer friend requests",
+      "steps": [
+        {"press": "nav-friends", "say": "Open the Friends page."},
+        {"press": "friends-requests", "say": "Open the Requests tab. It lists the requests you've received and sent."},
+        {"point": "request-accept", "optional": true, "say": "Press the check mark to accept, or the X to decline. I'll leave that to you."}
+      ]
+    },
+    "remove_friend": {
+      "title": "Remove a friend",
+      "steps": [
+        {"press": "nav-friends", "say": "Open the Friends page."},
+        {"point": "friend-remove", "missing": "You don't have any friends on CourseHub yet, so there's no one to remove.", "say": "Press this next to a friend to remove them. It happens right away, so I'll leave that to you."}
+      ]
+    },
+    "change_avatar": {
+      "title": "Change your avatar",
+      "steps": [
+        {"press": "nav-settings", "say": "Open Settings."},
+        {"press": "avatar-open", "say": "Press your picture to choose a new one."},
+        {"press": "avatar-shuffle", "say": "Pick a style and a face, or let Surprise me choose one."},
+        {"point": "avatar-use", "say": "Press Use this avatar when you like it, and then save it on the Settings page. I'll leave that to you."}
+      ]
+    },
+    "dark_mode": {
+      "title": "Turn on dark mode",
+      "steps": [
+        {"point": "nav-dark-mode", "say": "Press this to switch between light and dark. I'll leave that to you."}
+      ]
+    },
+    "notifications": {
+      "title": "See your notifications",
+      "steps": [
+        {"press": "notifications-open", "say": "Press the bell. Friend requests and unread messages show up here."},
+        {"point": "notifications-mute", "say": "This switch hides the number on the bell. I'll leave that to you."}
+      ]
+    },
+    "help_center": {
+      "title": "Find answers in the Help Center",
+      "steps": [
+        {"press": "nav-help", "say": "Open the Help Center."},
+        {"type": "help-search", "text": "channel", "say": "Search for a word, or press a question to read the answer."}
+      ]
+    }
+  }
+}

@@ -102,6 +102,7 @@ function PickerBody({ value, currentUrl, onCancel, onConfirm }) {
           <button
             type="button"
             onClick={shuffle}
+            data-guide="avatar-shuffle"
             className="mt-3 inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-green-800 shadow transition hover:bg-green-50 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50"
           >
             <Dices className="mr-2 h-4 w-4" />
@@ -241,6 +242,7 @@ function PickerBody({ value, currentUrl, onCancel, onConfirm }) {
         <Button
           className="h-14 flex-[2] rounded-full bg-green-600 text-base font-semibold text-white hover:bg-green-700 sm:h-11 sm:flex-none sm:px-8 sm:text-sm"
           disabled={!draft}
+          data-guide="avatar-use"
           onClick={() => onConfirm({ ...draft, url: cachedUrl(draft.style, draft.seed) })}
         >
           Use this avatar
@@ -269,6 +271,7 @@ export default function AvatarPicker({ value, url, fallback, onSelect }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Change avatar"
+        data-guide="avatar-open"
         className="relative rounded-full transition hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-green-300"
       >
         <span className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-gray-100 text-3xl font-semibold text-gray-500 ring-4 ring-green-500 ring-offset-4">

@@ -3,7 +3,9 @@
 Every tool only reads, and only what the signed-in user may see. user_id comes
 from their session; `args` come from the model and can't be trusted.
 """
+import json
 import re
+from pathlib import Path
 from urllib.parse import quote
 
 from bson import ObjectId
@@ -28,6 +30,10 @@ _PLAIN_PAGES = {
     "help": ("Open the Help Center", "/help"),
 }
 PAGES = [*_PLAIN_PAGES, "channel", "profile", "post", "tag"]
+# The steps the cursor follows. The same file as frontend/src/data/guides.json.
+GUIDE_STEPS = json.loads((Path(__file__).parent / "guides.json").read_text(encoding="utf8"))["guides"]
+GUIDES = list(GUIDE_STEPS)
+BUTTON_TOOLS = {"suggest_page", "show_guide"}  # these only add a button to the answer
 
 
 def _tool(name, description, **properties):
@@ -69,6 +75,12 @@ DEFINITIONS = [
             "type": "string",
             "description": "channel: its slug. profile: the username. post: its id. tag: the tag. Otherwise empty.",
         },
+    ),
+    _tool(
+        "show_guide",
+        "Offer a Show me button. If the user presses it, a cursor slowly demonstrates the steps on the real pages "
+        "without saving anything. Use it whenever the user asks how to do one of these things.",
+        guide={"type": "string", "enum": GUIDES},
     ),
 ]
 _SCHEMAS = {tool["name"]: tool["input_schema"]["properties"] for tool in DEFINITIONS}
@@ -217,7 +229,14 @@ def _suggest_page(db, user_id, page, target, buttons):
     found = _page(db, user_id, page, target)
     if not found:
         return NOT_FOUND
-    button = {"label": found[0], "path": found[1]}
+    return _add_button(buttons, {"label": found[0], "path": found[1]})
+
+
+def _show_guide(buttons, guide):
+    return _add_button(buttons, {"label": "Show me", "guide": guide})
+
+
+def _add_button(buttons, button):
     if button not in buttons:
         if len(buttons) >= MAX_BUTTONS:
             return {"error": "There are enough buttons already."}
@@ -242,6 +261,8 @@ def run_tool(db, user_id, name, args, buttons) -> dict:
     try:
         if name == "suggest_page":
             return _suggest_page(db, user_id, buttons=buttons, **args)
+        if name == "show_guide":
+            return _show_guide(buttons, **args)
         return _RUN[name](db, user_id, **args)
     except Exception as e:  # pylint: disable=broad-exception-caught
         # Only the type: the message could quote what the user asked.

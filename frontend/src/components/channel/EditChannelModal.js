@@ -105,6 +105,7 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
             <Label htmlFor="edit-name">Channel Name</Label>
             <Input
               id="edit-name"
+              data-guide="channel-edit-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -210,6 +211,7 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
             </Button>
             <Button
               type="submit"
+              data-guide="channel-save"
               disabled={isSaving}
               className="h-12 flex-1 bg-green-600 text-base hover:bg-green-700 text-white sm:h-10 sm:flex-none sm:text-sm"
             >

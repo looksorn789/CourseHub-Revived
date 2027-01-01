@@ -206,14 +206,14 @@ function UserProfile() {
           {!isEditing ? (
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
               <ResetPasswordDialog email={userData.profile.email} />
-              <Button onClick={handleEdit} className="flex items-center bg-green-600 hover:bg-green-700 text-white">
+              <Button onClick={handleEdit} data-guide="profile-edit" className="flex items-center bg-green-600 hover:bg-green-700 text-white">
                 <Pencil className="mr-2 h-4 w-4" />
                 Edit Profile
               </Button>
             </div>
           ) : (
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              <Button onClick={handleSave} disabled={isSaving} className="bg-green-600 hover:bg-green-700 text-white">
+              <Button onClick={handleSave} data-guide="profile-save" disabled={isSaving} className="bg-green-600 hover:bg-green-700 text-white">
                 <Check className="mr-2 h-4 w-4" />
                 Save
               </Button>
@@ -297,6 +297,7 @@ function UserProfile() {
                 <Label htmlFor="bio">Bio</Label>
                 <Textarea
                   id="bio"
+                  data-guide="profile-bio"
                   value={userData.profile?.bio || ""}
                   onChange={(e) => handleChange('bio', e.target.value)}
                   disabled={!isEditing}

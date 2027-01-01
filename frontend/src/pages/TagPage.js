@@ -15,7 +15,7 @@ function TagPage() {
   );
 
   const header = (
-    <div className="mb-6 flex items-center gap-3">
+    <div data-guide="tag-posts" className="mb-6 flex items-center gap-3">
       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-100 text-green-700">
         <Hash className="h-6 w-6" />
       </span>

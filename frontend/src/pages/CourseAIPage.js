@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, HelpCircle, Loader2, Send, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, HelpCircle, Loader2, Mic, MicOff, Play, Send, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { MainLayout } from "../components/layout/MainLayout";
-import { askAi, clearAiChat, getAiChat } from "../services/aiService";
+import { useAssistant } from "../context/AssistantContext";
+import { GUIDES } from "../utils/guideRunner";
 
 const EXAMPLES = [
   "How do I create a channel?",
@@ -14,7 +15,7 @@ const EXAMPLES = [
 const pill = "inline-flex items-center rounded-full border border-green-600 px-4 py-2 text-sm font-semibold text-green-700 hover:bg-green-50";
 
 /** One message. Always plain text: an answer can repeat what other people wrote. */
-function Turn({ turn, onOpen }) {
+function Turn({ turn, onOpen, onShowMe }) {
   const mine = turn.role === "user";
   return (
     <li className={`flex flex-col gap-2 ${mine ? "items-end" : "items-start"}`}>
@@ -27,7 +28,18 @@ function Turn({ turn, onOpen }) {
       </p>
       {turn.buttons?.length > 0 && (
         <div className="flex max-w-full flex-wrap gap-2">
-          {turn.buttons.map((button) => (
+          {turn.buttons.filter((button) => GUIDES[button.guide]).map((button) => (
+            <button
+              key={button.guide}
+              type="button"
+              onClick={() => onShowMe(button.guide)}
+              className="inline-flex items-center rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+            >
+              <Play className="mr-2 h-4 w-4" />
+              {button.label}
+            </button>
+          ))}
+          {turn.buttons.filter((button) => button.path).map((button) => (
             <button key={button.path} type="button" onClick={() => onOpen(button.path)} className={`${pill} max-w-full`}>
               <span className="truncate">{button.label}</span>
               <ArrowRight className="ml-2 h-4 w-4 shrink-0" />
@@ -39,62 +51,85 @@ function Turn({ turn, onOpen }) {
   );
 }
 
+/** Covers the greyed-out page when the account's credits are used up. */
+function OutOfCredits({ sent, onSend }) {
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState("");
+  const send = async () => {
+    setSending(true);
+    setProblem((await onSend()) || "");
+    setSending(false);
+  };
+  return (
+    <div className="absolute inset-0 z-10 flex items-center justify-center p-4">
+      <div role="status" className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-xl">
+        <h2 className="text-lg font-bold text-gray-900">{sent ? "Inquiry sent" : "You have run out of AI credits"}</h2>
+        <p className="mt-2 text-sm leading-6 text-gray-600">
+          {sent
+            ? "Thanks! We'll reply to your account's email address. Everything else on CourseHub keeps working."
+            : "More sessions cost $10 a month. If you'd like more credits, press the button below to request the purchase."}
+        </p>
+        {!sent && (
+          <>
+            <button
+              type="button"
+              onClick={send}
+              disabled={sending}
+              className="mt-5 inline-flex h-11 items-center rounded-full bg-green-600 px-6 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+            >
+              {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+              Send Inquiry
+            </button>
+            {problem && <p role="alert" className="mt-3 text-sm text-red-700">{problem}</p>}
+            <p className="mt-3 text-xs text-gray-500">This sends us your username and email address. You won't be charged yet.</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Chat with CourseAi. */
 function CourseAIPage() {
   const navigate = useNavigate();
-  const [turns, setTurns] = useState(null); // null until loaded
-  const [enabled, setEnabled] = useState(true);
+  const {
+    turns, enabled, outOfCredits, inquirySent, sendInquiry, waiting, error, load, ask, clear, showMe, guide, voiceOn, micMuted, pressMic, canListen,
+  } = useAssistant();
   const [text, setText] = useState("");
-  const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState("");
   const endRef = useRef(null);
+  const dockOpen = voiceOn || Boolean(guide);
 
   useEffect(() => {
-    let cancelled = false;
-    getAiChat().then(({ data, error: loadError }) => {
-      if (cancelled) return;
-      setTurns(data?.turns || []);
-      if (data) setEnabled(data.enabled);
-      if (loadError) setError(loadError);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    load();
+  }, [load]);
 
   useEffect(() => {
     if (turns?.length) endRef.current?.scrollIntoView({ block: "end" });
-  }, [turns, waiting]);
+  }, [turns, waiting, dockOpen]);
 
-  const ask = async (question) => {
-    const message = question.trim();
-    if (!message || waiting || !turns) return;
+  const send = async (question) => {
     setText("");
-    setError("");
-    setWaiting(true);
-    setTurns((t) => [...t, { role: "user", text: message }]);
-    const { data, error: askError } = await askAi(message);
-    setWaiting(false);
-    if (data) {
-      setTurns((t) => [...t, { role: "assistant", text: data.reply, buttons: data.buttons }]);
-    } else {
-      // Not saved on the server either: put it back so it can be sent again.
-      setTurns((t) => t.slice(0, -1));
-      setText(message);
-      setError(askError);
-    }
+    // Put it back if it failed, so it can be sent again.
+    if (!(await ask(question))) setText((typed) => typed || question);
   };
 
-  const clear = async () => {
-    const { error: clearError } = await clearAiChat();
+  const clearChat = async () => {
+    const clearError = await clear();
     if (clearError) toast.error(clearError);
-    else setTurns([]);
   };
 
   const empty = turns?.length === 0 && !waiting;
   return (
     <MainLayout>
-      <div className="flex h-[calc(100dvh-10.6rem)] flex-col px-4 pt-4 sm:h-[calc(100dvh-4.6rem)] sm:pb-4">
+      <div className="relative">
+      {outOfCredits && <OutOfCredits sent={inquirySent} onSend={sendInquiry} />}
+      <div
+        // React 18 only passes on `inert` as a string. It also blocks the keyboard.
+        inert={outOfCredits ? "" : undefined}
+        className={`flex h-[calc(100dvh-10.6rem)] flex-col px-4 pt-4 sm:h-[calc(100dvh-4.6rem)] sm:pb-4 ${
+          outOfCredits ? "select-none opacity-40 grayscale" : ""
+        }`}
+      >
         <div className="flex items-center gap-3 pb-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-green-500 to-green-700 text-white">
             <Sparkles className="h-5 w-5" />
@@ -103,7 +138,7 @@ function CourseAIPage() {
           {turns?.length > 0 && (
             <button
               type="button"
-              onClick={clear}
+              onClick={clearChat}
               disabled={waiting}
               className="inline-flex items-center rounded-full px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50"
             >
@@ -128,7 +163,7 @@ function CourseAIPage() {
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {enabled ? (
                   EXAMPLES.map((example) => (
-                    <button key={example} type="button" onClick={() => ask(example)} className={pill}>
+                    <button key={example} type="button" onClick={() => send(example)} className={pill}>
                       {example}
                     </button>
                   ))
@@ -143,7 +178,7 @@ function CourseAIPage() {
           )}
           <ul className="space-y-4 py-2">
             {(turns || []).map((turn, i) => (
-              <Turn key={i} turn={turn} onOpen={navigate} />
+              <Turn key={i} turn={turn} onOpen={navigate} onShowMe={showMe} />
             ))}
             {waiting && (
               <li className="flex items-center gap-2 text-sm text-gray-500">
@@ -152,7 +187,7 @@ function CourseAIPage() {
               </li>
             )}
           </ul>
-          <div ref={endRef} />
+          <div ref={endRef} className={dockOpen ? "h-52" : ""} />
         </div>
 
         {error && (
@@ -164,7 +199,7 @@ function CourseAIPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              ask(text);
+              send(text);
             }}
             // The chat bubble sits in the corner until the right sidebar appears.
             className="pt-3 sm:mr-20 xl:mr-0"
@@ -176,7 +211,7 @@ function CourseAIPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
-                    ask(text);
+                    send(text);
                   }
                 }}
                 rows={1}
@@ -185,6 +220,18 @@ function CourseAIPage() {
                 aria-label="Ask CourseAi"
                 className="min-h-[44px] min-w-0 flex-1 resize-none rounded-[22px] bg-gray-100 px-4 py-3 text-sm leading-5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
               />
+              {canListen && (
+                <button
+                  type="button"
+                  onClick={pressMic}
+                  aria-label={!voiceOn ? "Talk to CourseAi" : micMuted ? "Unmute your microphone" : "Mute your microphone"}
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                    voiceOn && !micMuted ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+                >
+                  {voiceOn && micMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                </button>
+              )}
               <button
                 type="submit"
                 aria-label="Send"
@@ -199,6 +246,7 @@ function CourseAIPage() {
             </p>
           </form>
         )}
+      </div>
       </div>
     </MainLayout>
   );
