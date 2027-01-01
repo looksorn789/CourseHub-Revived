@@ -40,6 +40,17 @@ export const forumService = {
         return { data: null, error: error.response?.data?.error || error.message };
       }
     },
+    // Deletes the channel with every post, comment and photo in it. Owner only.
+    deleteForum: async (forumId) => {
+      try {
+        await api.delete(`/api/forums/${forumId}`, { timeout: 60000 });
+        invalidateCached("posts:", "channelposts:");
+        notifyForumsChanged();
+        return { error: null };
+      } catch (error) {
+        return { error: error.response?.data?.error || error.message };
+      }
+    },
     // kind: "avatar" (channel icon) or "banner". Owner only (enforced by the API).
     uploadForumImage: async (forumId, kind, file) => {
       try {

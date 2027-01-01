@@ -96,14 +96,15 @@ api.interceptors.response.use(
         console.error("Resource not found:", error.response.data);
         return Promise.reject(
           new Error(
-            error.response.data.message ||
+            error.response.data?.message ||
+              error.response.data?.error ||
               "The requested resource was not found.",
           ),
         );
 
       case 409:
         return Promise.reject(
-          new Error(error.response.data?.message || "This already exists."),
+          new Error(error.response.data?.message || error.response.data?.error || "This already exists."),
         );
 
       case 422:

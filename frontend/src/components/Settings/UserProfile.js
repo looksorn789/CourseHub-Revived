@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from "react-toastify";
 import Button from "../ui/Button";
 import { Check, Pencil, X } from "lucide-react";
 import { Calendar as CalendarIcon, GraduationCap, Award, Users, BookOpen, Star } from "lucide-react";
@@ -16,6 +17,7 @@ import { GRAD_FROM_YEAR, GRAD_TO_YEAR, graduationStatus } from "../../utils/grad
 import AvatarPicker from "../Profile/AvatarPicker";
 import ResetPasswordDialog from "./ResetPasswordDialog";
 import DeleteAccountDialog from "./DeleteAccountDialog";
+import PrivacySettings from "./PrivacySettings";
 import { getUserProfile, saveUserProfile } from "../../services/profileService";
 
 function UserProfile() {
@@ -41,12 +43,13 @@ function UserProfile() {
   const [newItem, setNewItem] = useState({ interests: '', awards: '', clubs: '', certifications: '' });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  // avatarConfig: what's picked right now; savedAvatar: what's in the database
-  // (restored on Cancel).
-  // The account's email as stored, not what's being typed in the form.
-  const [savedEmail, setSavedEmail] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [privacy, setPrivacy] = useState(null);
+  // What's in the database, restored on Cancel. userData and avatarConfig are
+  // what's in the form right now.
+  const [savedData, setSavedData] = useState(null);
   const [avatarConfig, setAvatarConfig] = useState(null);
-  const [savedAvatar, setSavedAvatar] = useState({ config: null, url: null });
+  const [savedAvatar, setSavedAvatar] = useState(null);
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -76,11 +79,12 @@ function UserProfile() {
             const url = avatarDataUrl({ style, seed }, data.username);
             normalizedData.profile.avatar = url;
             setAvatarConfig({ style, seed });
-            setSavedAvatar({ config: { style, seed }, url });
+            setSavedAvatar({ style, seed });
           }
   
           setUserData(normalizedData);
-          setSavedEmail(data.email || '');
+          setSavedData(normalizedData);
+          setPrivacy(data.privacy);
         } else {
           setError(error || 'Failed to load user data.');
         }
@@ -96,17 +100,14 @@ function UserProfile() {
 
   const handleEdit = () => setIsEditing(true);
   const handleCancel = () => {
-    setAvatarConfig(savedAvatar.config);
-    setUserData((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, avatar: savedAvatar.url },
-    }));
+    setAvatarConfig(savedAvatar);
+    setUserData(savedData);
     setIsEditing(false);
   };
 
   const handleSave = async () => {
     try {
-      setIsLoading(true);
+      setIsSaving(true);
   
       const updatedData = {
         first_name: userData.profile.firstName,
@@ -132,26 +133,20 @@ function UserProfile() {
         const savedConfig = updatedData.avatar_config;
         const savedUrl = avatarDataUrl(savedConfig, userData.username);
         setAvatarConfig(savedConfig);
-        setSavedAvatar({ config: savedConfig, url: savedUrl });
-        setSavedEmail(userData.profile.email);
-        setUserData((prev) => ({
-          ...prev,
-          profile: {
-            ...prev.profile,
-            ...updatedData,
-            avatar: savedUrl,
-          },
-        }));
+        setSavedAvatar(savedConfig);
+        const saved = { ...userData, profile: { ...userData.profile, avatar: savedUrl } };
+        setUserData(saved);
+        setSavedData(saved);
         setIsEditing(false);
-        setError(null);
+        toast.success("Profile saved");
       } else {
-        setError(error || "Failed to save changes. Please try again.");
+        toast.error(error || "Failed to save changes. Please try again.");
       }
     } catch (err) {
       console.error("An error occurred while saving profile:", err);
-      setError("An unexpected error occurred. Please try again.");
+      toast.error("An unexpected error occurred. Please try again.");
     } finally {
-      setIsLoading(false);
+      setIsSaving(false);
     }
   };  
 
@@ -198,7 +193,7 @@ function UserProfile() {
   };
 
   const avatarChanged =
-    avatarConfig?.style !== savedAvatar.config?.style || avatarConfig?.seed !== savedAvatar.config?.seed;
+    avatarConfig?.style !== savedAvatar?.style || avatarConfig?.seed !== savedAvatar?.seed;
 
   if (isLoading) return <div>Loading...</div>;
   if (error) return <div className="text-red-500">Error: {error}</div>;
@@ -210,7 +205,7 @@ function UserProfile() {
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Your Profile</h1>
           {!isEditing ? (
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              <ResetPasswordDialog email={savedEmail} />
+              <ResetPasswordDialog email={userData.profile.email} />
               <Button onClick={handleEdit} className="flex items-center bg-green-600 hover:bg-green-700 text-white">
                 <Pencil className="mr-2 h-4 w-4" />
                 Edit Profile
@@ -218,11 +213,11 @@ function UserProfile() {
             </div>
           ) : (
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              <Button onClick={handleSave} className="bg-green-600 hover:bg-green-700 text-white">
+              <Button onClick={handleSave} disabled={isSaving} className="bg-green-600 hover:bg-green-700 text-white">
                 <Check className="mr-2 h-4 w-4" />
                 Save
               </Button>
-              <Button onClick={handleCancel} variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
+              <Button onClick={handleCancel} disabled={isSaving} variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
                 <X className="mr-2 h-4 w-4" />
                 Cancel
               </Button>
@@ -292,10 +287,10 @@ function UserProfile() {
                 <Input
                   id="email"
                   value={userData.profile?.email || ""}
-                  onChange={(e) => handleChange('email', e.target.value)}
-                  disabled={!isEditing}
+                  disabled
                   className="mt-1 border-green-200 focus:ring-green-500 focus:border-green-500"
                 />
+                {isEditing && <p className="mt-1 text-xs text-gray-500">You sign in with this, so it can't be changed.</p>}
               </div>
               </div>
               <div>
@@ -610,7 +605,8 @@ function UserProfile() {
             </Accordion.Root>
             </CardContent>
           </Card>
-          <DeleteAccountDialog email={savedEmail} />
+          {privacy && <PrivacySettings initial={privacy} />}
+          <DeleteAccountDialog email={userData.profile.email} />
         </div>
       </div>
     </div>

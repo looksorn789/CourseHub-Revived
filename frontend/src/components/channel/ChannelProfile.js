@@ -11,6 +11,7 @@ import { PostModal } from '../posts/PostModal';
 import { FullPostModal } from '../posts/FullPostModal';
 import { ChannelSidebar } from './ChannelSidebar';
 import { EditChannelModal } from './EditChannelModal';
+import ConfirmDeleteDialog from '../ui/ConfirmDeleteDialog';
 import { applyPostImageChanges } from '../posts/PostImages';
 import { transformPost } from '../../utils/postTransform';
 import { getCached, invalidateCached, setCached } from '../../utils/queryCache';
@@ -49,6 +50,7 @@ export function ChannelProfile() {
   const [selectedPost, setSelectedPost] = useState(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [channelData, setChannelData] = useState(null);
   const [channelPosts, setChannelPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -171,6 +173,7 @@ export function ChannelProfile() {
 
   useEffect(() => {
     const fetchChannelData = async () => {
+      setError(null);
       // Show the cached channel and first page of posts instantly, then refresh.
       const cachedChannel = getCached(`channel:${slug}`);
       const cachedPosts = getCached(`channelposts:${slug}`);
@@ -213,9 +216,6 @@ export function ChannelProfile() {
       } catch (err) {
         console.error('Error fetching channel:', err);
         setError(err.message || 'Failed to load channel');
-        if (err.response?.status === 404) {
-          navigate('/404');
-        }
       } finally {
         setLoading(false);
         setPostsLoading(false);
@@ -225,7 +225,7 @@ export function ChannelProfile() {
     if (slug) {
       fetchChannelData();
     }
-  }, [slug, navigate]);
+  }, [slug]);
 
   useEffect(() => {
     if (!linkedPostId || loading || postsLoading || !channelData) return;
@@ -373,6 +373,13 @@ export function ChannelProfile() {
     }
   };
 
+  const handleDeleteChannel = async () => {
+    const { error: deleteError } = await forumService.deleteForum(channelData._id);
+    if (deleteError) throw new Error(deleteError);
+    toast.success(`${channelData.name} was deleted`);
+    navigate('/home', { replace: true });
+  };
+
   const [pinBusy, setPinBusy] = useState(false);
   const isPinned = Boolean(channelData?.viewer?.is_pinned);
   const togglePin = async () => {
@@ -405,7 +412,14 @@ export function ChannelProfile() {
   };
 
   if (loading) return <LoadingState />;
-  if (error) return <div className="text-center py-8 text-red-600">Error: {error}</div>;
+  if (error) {
+    return (
+      <div className="px-4 py-24 text-center">
+        <p className="text-lg font-semibold text-gray-800">This channel isn't available</p>
+        <p className="mt-1 text-sm text-gray-500">It may have been deleted, or it's private. ({error})</p>
+      </div>
+    );
+  }
   if (!channelData) return <div className="text-center py-8">Channel not found</div>;
 
   return (
@@ -517,7 +531,22 @@ export function ChannelProfile() {
         open={isEditOpen}
         onOpenChange={setIsEditOpen}
         onSaved={handleChannelSaved}
+        onDelete={channelData.viewer.is_owner ? () => {
+          setIsEditOpen(false);
+          setIsDeleteOpen(true);
+        } : undefined}
       />
+      <ConfirmDeleteDialog
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        title="Delete this channel?"
+        confirmText={channelData.name}
+        label="Channel name"
+        onDelete={handleDeleteChannel}
+      >
+        Every post, comment and photo in it will be gone for good, for all its members. Posts shared from it also
+        disappear from chats.
+      </ConfirmDeleteDialog>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
         <div className="min-w-0 flex-grow max-w-3xl">
