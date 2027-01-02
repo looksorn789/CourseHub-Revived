@@ -40,9 +40,8 @@
       "title": "Find friends",
       "steps": [
         {"press": "nav-friends", "say": "Open the Friends page."},
-        {"press": "friends-find", "say": "Then open the Find Friends tab."},
         {"point": "friends-search", "say": "Type someone's name or username here."},
-        {"point": "friend-add", "optional": true, "say": "Press Add to send a friend request. I'll leave that to you."}
+        {"point": "friend-add", "optional": true, "say": "Press Add friend to send a friend request. I'll leave that to you."}
       ]
     },
     "send_message": {
@@ -186,15 +185,15 @@
       "title": "Answer friend requests",
       "steps": [
         {"press": "nav-friends", "say": "Open the Friends page."},
-        {"press": "friends-requests", "say": "Open the Requests tab. It lists the requests you've received and sent."},
-        {"point": "request-accept", "optional": true, "say": "Press the check mark to accept, or the X to decline. I'll leave that to you."}
+        {"point": "request-accept", "missing": "Nobody is waiting for your answer right now. New requests show up at the top of this page.", "say": "Requests are at the top. Press Accept or Decline next to the person. I'll leave that to you."}
       ]
     },
     "remove_friend": {
       "title": "Remove a friend",
       "steps": [
         {"press": "nav-friends", "say": "Open the Friends page."},
-        {"point": "friend-remove", "missing": "You don't have any friends on CourseHub yet, so there's no one to remove.", "say": "Press this next to a friend to remove them. It happens right away, so I'll leave that to you."}
+        {"press": "friend-menu", "missing": "You don't have any friends on CourseHub yet, so there's no one to remove.", "say": "Press the three dots next to a friend."},
+        {"point": "friend-remove", "say": "Choose Remove friend. It happens right away, so I'll leave that to you."}
       ]
     },
     "change_avatar": {

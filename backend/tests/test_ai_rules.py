@@ -505,9 +505,9 @@ def test_guides_never_press_a_button_that_saves():
     pressed = {step["press"] for guide in GUIDES["guides"].values() for step in guide["steps"] if "press" in step}
     assert pressed == {
         "nav-home", "nav-explore", "nav-friends", "nav-settings", "channel-new", "channel-next", "channel-category",
-        "channel-category-option", "channel-card", "post-new", "post-discussion", "friends-find", "chat-open",
+        "channel-category-option", "channel-card", "post-new", "post-discussion", "friend-menu", "chat-open",
         "chat-new", "profile-edit", "nav-profile", "nav-saved", "nav-help", "post-own-menu", "post-menu", "post-edit",
-        "post-comments", "post-share", "search-open", "tag-link", "channel-own", "channel-edit", "friends-requests",
+        "post-comments", "post-share", "search-open", "tag-link", "channel-own", "channel-edit", 
         "avatar-open", "avatar-shuffle", "notifications-open"}
     assert not pressed & set(GUIDES["neverPress"])
 

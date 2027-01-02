@@ -5,6 +5,8 @@ import { avatarDataUrl } from '../utils/avatarUtils';
 export const FRIEND_REQUESTS_CHANGED_EVENT = 'coursehub:friend-requests-changed';
 const requestsChanged = () => window.dispatchEvent(new Event(FRIEND_REQUESTS_CHANGED_EVENT));
 
+const fullName = ({ profile, username }) => `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || username;
+
 /** Number of friend requests waiting for you to answer. */
 export const getPendingRequestCount = async () => {
   const response = await api.get('/api/friend-request/pending/count');
@@ -31,7 +33,7 @@ export const getPendingRequests = async () => {
       id: req.request_id,
       sender: {
         id: req.sender.id,
-        name: `${req.sender.profile.first_name} ${req.sender.profile.last_name}`,
+        name: fullName(req.sender),
         username: req.sender.username,
         avatar: avatarDataUrl(req.sender.profile.avatar_config, req.sender.username),
         profile: req.sender.profile,
@@ -54,7 +56,7 @@ export const getSentRequests = async () => {
       id: req.request_id,
       receiver: {
         id: req.receiver.id,
-        name: `${req.receiver.profile.first_name} ${req.receiver.profile.last_name}`,
+        name: fullName(req.receiver),
         username: req.receiver.username,
         avatar: avatarDataUrl(req.receiver.profile.avatar_config, req.receiver.username),
         profile: req.receiver.profile,
@@ -120,7 +122,7 @@ export const getFriends = async () => {
     const response = await api.get('/api/friends');
     const transformedFriends = response.data.friends.map((friend) => ({
       id: friend._id,
-      name: `${friend.profile.first_name} ${friend.profile.last_name}`,
+      name: fullName(friend),
       username: friend.username,
       avatar: avatarDataUrl(friend.profile.avatar_config, friend.username),
       profile: friend.profile,
