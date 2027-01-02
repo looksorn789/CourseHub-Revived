@@ -20,7 +20,7 @@ export { PER_PAGE };
  * the author and "Load more". `loadPage(page)` returns the API's
  * { posts, page, total_pages }. Pass sheet={false} when it's already on a card.
  */
-export default function PostStream({ loadPage: fetchPage, empty = null, header = null, onTotal, cacheKey = null, sheet = true }) {
+export default function PostStream({ loadPage: fetchPage, empty = null, header = null, onTotal, cacheKey = null, sheet = true, showChannel = true }) {
   // With a cacheKey, start from the cached first page (instant), then refresh.
   const storeKey = cacheKey ? `posts:${cacheKey}` : null;
   const [cached] = useState(() => (storeKey ? getCached(storeKey) : undefined));
@@ -133,7 +133,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
     const { images, errors } = await applyPostImageChanges(postId, updatedData.imageChanges);
     if (images) updated.images = images;
     errors.forEach((msg) => toast.error(`Photo change failed: ${msg}`));
-    invalidateCached("posts:", "channelposts:");
+    invalidateCached("posts:");
     setPosts((prev) =>
       prev.map((p) => (p.id === postId ? { ...p, ...updatedFields(updated), images: updated.images || p.images } : p)),
     );
@@ -147,7 +147,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
       saveFirstPage(next, hasMore);
       return next;
     });
-    invalidateCached("posts:", "channelposts:");
+    invalidateCached("posts:");
     toast.success("Post deleted");
   };
 
@@ -190,6 +190,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
               onDelete={handleDeletePost}
               onAuthorBlocked={handleAuthorBlocked}
               currentUserId={currentUserId}
+              showChannel={showChannel}
             />
           ))}
         </AnimatePresence>

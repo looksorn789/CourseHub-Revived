@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import Button from "../ui/Button";
 import Label from "../ui/Label";
-import Input from "../ui/Input";
-import AutoTextarea from "../ui/AutoTextarea";
+import TextareaAutosize from "react-textarea-autosize";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/Select";
 import { Dialog, DialogContent, DialogTitle } from "../ui/Dialog";
 import { forumService } from "../../services/forumService";
@@ -18,7 +17,7 @@ import {
  * Owner-only dialog for editing a channel. The backend enforces the same rule
  * (PATCH /api/forums/:id returns 403 for anyone who isn't the channel admin).
  *
- * @param {object} channel - transformed channel data (name, description, category, rules[]).
+ * @param {object} channel - the channel (name, description, category, rules).
  * @param {(updated: object) => void} onSaved - receives the server's updated forum.
  * @param {() => void} [onDelete] - opens the delete confirmation; only passed to the owner.
  */
@@ -38,12 +37,13 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
       setName(channel.name || "");
       setDescription(channel.description || "");
       setCategory(channel.category || "");
-      setRules((channel.rules || []).join("\n"));
+      setRules(channel.rules || "");
       setAvatar(emptyImageChange());
       setBanner(emptyImageChange());
       setError("");
     }
-  }, [open, channel]);
+    // Not on `channel`: a refresh in the background would undo what you typed.
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -54,7 +54,7 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
       name: channel.name || "",
       description: channel.description || "",
       category: channel.category || "",
-      rules: (channel.rules || []).join("\n"),
+      rules: channel.rules || "",
     };
     const next = {
       name: name.trim(),
@@ -98,22 +98,24 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
 
   return (
     <Dialog open={open} onOpenChange={(o) => !isSaving && onOpenChange(o)}>
-      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[560px] max-h-[90dvh] overflow-y-auto bg-white pb-0">
-        <DialogTitle className="text-2xl font-bold text-green-600">Edit Channel</DialogTitle>
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[560px] max-h-[90dvh] overflow-y-auto rounded-2xl border-0 bg-[var(--sheet)] pb-0 sm:rounded-2xl">
+        <DialogTitle className="font-display text-3xl font-semibold tracking-tight text-green-900">Edit channel</DialogTitle>
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
             <Label htmlFor="edit-name">Channel Name</Label>
-            <Input
-              id="edit-name"
-              data-guide="channel-edit-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              minLength={3}
-              maxLength={50}
-              pattern="[A-Za-z0-9 \-]+"
-              title="Letters, numbers, spaces and hyphens only"
-            />
+            <div className="ink-field">
+              <input
+                id="edit-name"
+                data-guide="channel-edit-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                minLength={3}
+                maxLength={50}
+                pattern="[A-Za-z0-9 \-]+"
+                title="Letters, numbers, spaces and hyphens only"
+              />
+            </div>
             {name.trim() !== (channel?.name || "") && (
               <p className="text-xs text-amber-700">
                 Renaming also changes the channel's link.
@@ -122,14 +124,17 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-description">Description</Label>
-            <AutoTextarea
-              id="edit-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              required
-              minLength={10}
-              maxLength={500}
-            />
+            <div className="ink-field">
+              <TextareaAutosize
+                id="edit-description"
+                minRows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                required
+                minLength={10}
+                maxLength={500}
+              />
+            </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-category">Category</Label>
@@ -148,14 +153,16 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-rules">Rules (one per line, optional)</Label>
-            <AutoTextarea
-              id="edit-rules"
-              value={rules}
-              onChange={(e) => setRules(e.target.value)}
-              maxLength={1000}
-              minRows={4}
-              placeholder={"Be respectful\nNo sharing exam answers"}
-            />
+            <div className="ink-field">
+              <TextareaAutosize
+                id="edit-rules"
+                value={rules}
+                onChange={(e) => setRules(e.target.value)}
+                maxLength={1000}
+                minRows={4}
+                placeholder={"Be respectful\nNo sharing exam answers"}
+              />
+            </div>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
@@ -200,7 +207,7 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
           )}
 
           {/* Sticky, so Cancel and Save are always in view while the form scrolls. */}
-          <div className="sticky bottom-0 z-10 -mx-6 border-t border-gray-100 bg-white px-6 py-4 flex gap-3 sm:justify-end">
+          <div className="sticky bottom-0 z-10 -mx-6 border-t border-[color:var(--rule)] bg-[var(--sheet)] px-6 py-4 flex gap-3 sm:justify-end">
             <Button
               type="button"
               disabled={isSaving}
@@ -213,7 +220,7 @@ export function EditChannelModal({ channel, open, onOpenChange, onSaved, onDelet
               type="submit"
               data-guide="channel-save"
               disabled={isSaving}
-              className="h-12 flex-1 bg-green-600 text-base hover:bg-green-700 text-white sm:h-10 sm:flex-none sm:text-sm"
+              className="h-12 flex-1 rounded-xl bg-green-700 text-base hover:bg-green-800 text-white sm:h-10 sm:flex-none sm:text-sm"
             >
               {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save changes

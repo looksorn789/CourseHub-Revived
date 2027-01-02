@@ -20,7 +20,7 @@
       "title": "Find and join a channel",
       "steps": [
         {"press": "nav-explore", "say": "Open Explore to see all the public channels."},
-        {"point": "channel-card", "say": "Each card is a channel. Press one to look inside first."},
+        {"point": "channel-card", "say": "Each row is a channel. Press one to look inside first."},
         {"point": "channel-join", "optional": true, "say": "Press Join to become a member. I'll leave that to you."}
       ]
     },
@@ -169,15 +169,15 @@
       "title": "Leave a channel",
       "steps": [
         {"press": "nav-explore", "say": "Open Explore."},
-        {"point": "channel-leave", "missing": "You haven't joined a channel that you could leave. Owners can't leave their own channel.", "say": "A channel you've joined has a Joined button. Press it to leave. I'll leave that to you."}
+        {"point": "channel-leave", "missing": "You haven't joined a channel that you could leave. Owners can't leave their own channel.", "say": "A channel you've joined has a Joined button. Press it, then choose Leave channel. I'll leave that to you."}
       ]
     },
     "edit_channel": {
       "title": "Edit your channel or its images",
       "steps": [
         {"press": "nav-explore", "say": "Open Explore."},
-        {"press": "channel-own", "missing": "You don't own a channel yet. You can create one with the + next to My Channels.", "say": "Your own channels have an Owner badge. I'll open one."},
-        {"press": "channel-edit", "say": "Press Edit Channel."},
+        {"press": "channel-own", "missing": "You don't own a channel yet. You can create one with the + next to My Channels.", "say": "Your own channels say \"You own this\". I'll open one."},
+        {"press": "channel-edit", "say": "Press Edit."},
         {"point": "channel-edit-name", "say": "Change the name here. The description, category, rules and images are below."},
         {"point": "channel-save", "say": "Save changes updates the channel for everyone, so I'll stop here. The form is open, so go ahead."}
       ]

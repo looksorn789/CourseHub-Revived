@@ -21,6 +21,7 @@ import {
   CollapsibleContent,
 } from "../ui/Collapsible";
 import { Separator } from "../ui/Separator";
+import { ChannelIcon } from "../channel/ChannelArt";
 import { CreateChannelModal } from "../channel/CreateChannelModal";
 import { forumService, FORUMS_CHANGED_EVENT } from "../../services/forumService";
 import { fetchCached, getCached, orThrow } from "../../utils/queryCache";
@@ -192,17 +193,7 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
                         className={cn(itemClass(location.pathname === path), "h-10 px-4")}
                         onClick={() => go(path)}
                       >
-                        {channel.avatar_url ? (
-                          <img
-                            src={channel.avatar_url}
-                            alt=""
-                            className="mr-3 h-6 w-6 rounded-md object-cover"
-                          />
-                        ) : (
-                          <span className="mr-3 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-green-100 text-xs font-semibold text-green-700">
-                            {channel.name?.[0]?.toUpperCase() || "#"}
-                          </span>
-                        )}
+                        <ChannelIcon channel={channel} className="mr-3 h-6 w-6 rounded-md text-xs" />
                         <span className={cn("truncate text-sm", location.pathname === path && "underline decoration-2 underline-offset-4")}>
                           {channel.name}
                         </span>

@@ -21,16 +21,6 @@ export const forumService = {
       }
     },
   
-    updateMembership: async (forumId, action) => {
-      try {
-        const response = await api.post(`/api/forums/${forumId}/members`, { action });
-        notifyForumsChanged();
-        return response.data;
-      } catch (error) {
-        console.error('Error in updateMembership:', error);
-        throw error;
-      }
-    },
     updateForum: async (forumId, updates) => {
       try {
         const response = await api.patch(`/api/forums/${forumId}`, updates);
@@ -44,7 +34,7 @@ export const forumService = {
     deleteForum: async (forumId) => {
       try {
         await api.delete(`/api/forums/${forumId}`, { timeout: 60000 });
-        invalidateCached("posts:", "channelposts:");
+        invalidateCached("posts:");
         notifyForumsChanged();
         return { error: null };
       } catch (error) {
@@ -112,15 +102,17 @@ export const forumService = {
         return { data: [], error: error.response?.data?.error || error.message };
       }
     },
-    getAllForums: async () => {
-        try {
-          const response = await api.get("/api/forums/"); 
-          return { data: response.data, error: null };
-        } catch (error) {
-          console.error("Error fetching forums:", error);
-          return { data: null, error: error.response?.data?.error || error.message };
-        }
-      },
+    // Channels you may see, most members first: { forums, total_pages, … }.
+    getForums: async ({ page = 1, search, category } = {}) => {
+      try {
+        const response = await api.get("/api/forums/", {
+          params: { page, per_page: 20, sort_by: "member_count", search, category },
+        });
+        return { data: response.data, error: null };
+      } catch (error) {
+        return { data: null, error: error.response?.data?.error || error.message };
+      }
+    },
       createForum : async (forumData) => {
         try {
           const response = await api.post("/api/forums/", forumData);

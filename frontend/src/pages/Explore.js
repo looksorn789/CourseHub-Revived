@@ -1,19 +1,18 @@
-import React from "react";
 import { MainLayout } from "../components/layout/MainLayout";
-import ForumGrid from "../components/layout/ForumGrid";
+import ChannelDirectory from "../components/channel/ChannelDirectory";
 import { CreateChannelModal } from "../components/channel/CreateChannelModal";
 
 function Explore() {
   return (
     <MainLayout>
-      <div className="flex min-h-10 items-center justify-between gap-3 px-4 pt-5">
-        <h1 className="text-2xl font-bold text-gray-900">Explore</h1>
+      <div className="mb-4 flex items-center justify-between gap-3 px-4 pt-8 sm:pt-10">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-green-900 sm:text-4xl">Explore</h1>
         {/* From lg up the left sidebar already shows this button. */}
         <div className="shrink-0 lg:hidden">
           <CreateChannelModal />
         </div>
       </div>
-      <ForumGrid />
+      <ChannelDirectory />
     </MainLayout>
   );
 }

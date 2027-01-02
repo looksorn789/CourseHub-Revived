@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Compass } from "lucide-react";
-import HomeComposer from "../components/posts/HomeComposer";
+import PostComposer from "../components/posts/PostComposer";
 import PostStream, { PER_PAGE } from "../components/posts/PostStream";
 import PostService from "../services/postService";
 import { useMe } from "../utils/useMe";
@@ -53,7 +53,7 @@ export function Feed() {
     <>
       <div className="px-4 pb-2 pt-8 sm:pt-10">
         <Greeting />
-        <HomeComposer onPosted={() => setPosted((n) => n + 1)} />
+        <PostComposer onPosted={() => setPosted((n) => n + 1)} />
       </div>
       <PostStream key={posted} cacheKey="feed" loadPage={loadPage} empty={<EmptyFeed />} />
     </>

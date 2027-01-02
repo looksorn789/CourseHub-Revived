@@ -45,7 +45,7 @@
     "items": [
       {
         "q": "What is a channel and how do I join one?",
-        "a": "A channel is a space for a course or topic. Find channels on Explore or under Suggested Channels on your dashboard, then press Join. Channels you join appear under My Channels in the sidebar."
+        "a": "A channel is a space for a course or topic. Search for one on Explore, or look under Channels to join beside your Home feed, then press Join. Channels you join appear under My Channels in the sidebar."
       },
       {
         "q": "How do I create a channel?",
@@ -53,19 +53,19 @@
       },
       {
         "q": "Who can edit a channel?",
-        "a": "Only the channel's owner. Owners see an Edit Channel button on the channel page to change its name, description, category, rules, icon and banner."
+        "a": "Only the channel's owner. Owners see an Edit button on the channel page to change its name, description, category, rules, icon and banner."
       },
       {
         "q": "What does pinning a channel do?",
-        "a": "Press Pin on a channel page to keep it on your dashboard under Pinned Channels for quick access. Press Pinned again to unpin it."
+        "a": "Press Pin on a channel page to keep it under Pinned beside your Home feed. Press it again to unpin."
       },
       {
         "q": "How do I leave a channel?",
-        "a": "Press the Joined button on the channel page or its Explore card. Owners can't leave their own channel."
+        "a": "Press the Joined button on the channel page or in Explore, then choose Leave channel. Owners can't leave their own channel."
       },
       {
         "q": "How do I delete a channel?",
-        "a": "Only its owner can. Open the channel, choose Edit Channel, then Delete. This removes every post, comment and photo in it and can't be undone."
+        "a": "Only its owner can. Open the channel, press Edit, then Delete. This removes every post, comment and photo in it and can't be undone."
       }
     ]
   },

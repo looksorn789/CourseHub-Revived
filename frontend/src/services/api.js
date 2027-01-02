@@ -104,10 +104,13 @@ api.interceptors.response.use(
       case 404:
         console.error("Resource not found:", error.response.data);
         return Promise.reject(
-          new Error(
-            error.response.data?.message ||
-              error.response.data?.error ||
-              "The requested resource was not found.",
+          Object.assign(
+            new Error(
+              error.response.data?.message ||
+                error.response.data?.error ||
+                "The requested resource was not found.",
+            ),
+            { status: 404 }, // gone, as opposed to a failed connection
           ),
         );
 

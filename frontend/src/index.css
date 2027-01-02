@@ -119,6 +119,16 @@ html {
     background: var(--sheet);
   }
 
+  /* The color of a channel without pictures; --hue comes from ChannelArt.js. */
+  .channel-tone {
+    background: hsl(var(--hue) 44% 82%);
+    color: hsl(var(--hue) 45% 22%);
+  }
+  .dark .channel-tone {
+    background: hsl(var(--hue) 22% 25%);
+    color: hsl(var(--hue) 40% 85%);
+  }
+
   /* A field is a ruled line on the page; the ink runs along it when you're there. */
   .ink-field {
     position: relative;
@@ -142,15 +152,23 @@ html {
     transform: scaleX(1);
   }
   .ink-field input {
-    width: 100%;
     height: 2.75rem;
+  }
+  .ink-field textarea {
+    display: block;
+    padding: 0.5rem 0 0.625rem;
+    line-height: 1.6;
+    resize: none;
+  }
+  .ink-field :is(input, textarea) {
+    width: 100%;
     border: 0;
     background: transparent;
     color: var(--ink);
     font-size: 1.0625rem; /* under 16px, iPhones zoom in */
     outline: none;
   }
-  .ink-field input::placeholder {
+  .ink-field :is(input, textarea)::placeholder {
     color: color-mix(in srgb, var(--ink) 62%, transparent);
   }
   /* Keep the browser's own fill color off the paper. */

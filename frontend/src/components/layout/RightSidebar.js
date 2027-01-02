@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Loader2, X } from "lucide-react";
 import { forumService, FORUMS_CHANGED_EVENT } from "../../services/forumService";
@@ -7,17 +7,8 @@ import { fetchCached, getCached, orThrow } from "../../utils/queryCache";
 import Button from "../ui/Button";
 import PostService from "../../services/postService";
 import TagLink from "../posts/TagLink";
+import { ChannelIcon } from "../channel/ChannelArt";
 
-
-function ChannelIcon({ channel, className = "h-9 w-9" }) {
-  return channel.avatar_url ? (
-    <img src={channel.avatar_url} alt="" className={`${className} shrink-0 rounded-lg object-cover`} />
-  ) : (
-    <span className={`${className} flex shrink-0 items-center justify-center rounded-lg bg-green-100 text-sm font-semibold text-green-800`}>
-      {channel.name?.[0]?.toUpperCase() || "#"}
-    </span>
-  );
-}
 
 function Panel({ title, children }) {
   return (
@@ -30,6 +21,7 @@ function Panel({ title, children }) {
 
 function RightSidebar() {
   const navigate = useNavigate();
+  const onExplore = useLocation().pathname === "/explore"; // it lists every channel already
   // Start from the cache (instant), then refresh.
   const [suggested, setSuggested] = useState(() => getCached("forums:suggested") ?? null);
   const [pinned, setPinned] = useState(() => getCached("forums:pinned") ?? null);
@@ -90,7 +82,7 @@ function RightSidebar() {
                 onClick={() => navigate(`/channel/${channel.slug}`)}
                 className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-md -ml-2 px-2 text-left hover:bg-[color:var(--hover)]"
               >
-                <ChannelIcon channel={channel} className="h-6 w-6" />
+                <ChannelIcon channel={channel} className="h-6 w-6 rounded-md text-xs" />
                 <span className="truncate text-sm font-medium">{channel.name}</span>
               </button>
               <button
@@ -107,7 +99,7 @@ function RightSidebar() {
         </Panel>
       )}
 
-      {suggested?.length > 0 && (
+      {!onExplore && suggested?.length > 0 && (
         <Panel title="Channels to join">
         <ul className="space-y-3">
           {suggested.map((channel) => (

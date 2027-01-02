@@ -17,16 +17,19 @@ import { PostModal } from "./PostModal";
 const LINE =
   "flex w-full items-center gap-3 border-b-[1.5px] border-[color:var(--rule-strong)] pb-3 pt-1 text-left text-lg text-gray-600 transition-colors hover:border-green-700 hover:text-green-800 focus:outline-none focus-visible:border-green-700 focus-visible:text-green-800 focus-visible:ring-2 focus-visible:ring-green-600";
 
-/** The line at the top of Home: write something, in one of your channels. */
-export default function HomeComposer({ onPosted }) {
-  const [channels, setChannels] = useState(() => getCached("forums:mine") ?? null);
-  const [channel, setChannel] = useState(null);
+/** A line to press and write a post: in `channel`, or in one of your channels if that's not given. */
+export default function PostComposer({ channel: fixed = null, onPosted }) {
+  const [mine, setMine] = useState(() => getCached("forums:mine") ?? null);
+  const [channel, setChannel] = useState(null); // the one being written in
+  const channels = fixed ? [fixed] : mine;
 
+  const anyChannel = !fixed;
   useEffect(() => {
+    if (!anyChannel) return undefined;
     let cancelled = false;
     const load = () =>
       fetchCached("forums:mine", () => orThrow(forumService.getMyForums()))
-        .then((mine) => !cancelled && setChannels(mine))
+        .then((list) => !cancelled && setMine(list))
         .catch(() => {});
     load();
     window.addEventListener(FORUMS_CHANGED_EVENT, load);
@@ -34,7 +37,7 @@ export default function HomeComposer({ onPosted }) {
       cancelled = true;
       window.removeEventListener(FORUMS_CHANGED_EVENT, load);
     };
-  }, []);
+  }, [anyChannel]);
 
   // Every post lives in a channel.
   if (channels?.length === 0) {
@@ -47,7 +50,7 @@ export default function HomeComposer({ onPosted }) {
   }
 
   const publish = async (postData) => {
-    const { photoErrors } = await createPost(channel, postData);
+    const photoErrors = await createPost(channel, postData);
     photoErrors.forEach((msg) => toast.error(`Photo upload failed: ${msg}`));
     onPosted();
   };
@@ -62,7 +65,7 @@ export default function HomeComposer({ onPosted }) {
   return (
     <>
       {!channels || channels.length === 1 ? (
-        <button type="button" disabled={!channels} className={LINE} onClick={() => setChannel(channels[0])}>
+        <button type="button" data-guide={fixed ? "post-new" : undefined} disabled={!channels} className={LINE} onClick={() => setChannel(channels[0])}>
           {prompt}
         </button>
       ) : (
