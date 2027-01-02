@@ -14,6 +14,12 @@
   background: var(--sheet);
 }
 
+@media (max-width: 767px) {
+  .post-page-right {
+    display: none;
+  }
+}
+
 /* A scrollbar here would run down the fold of the book, so the page fades out
    at the bottom instead when there is more to scroll to. */
 .writing-area,
@@ -36,8 +42,7 @@
   field-sizing: content;
   resize: none;
   border: 0;
-  background: repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line))
-    local;
+  background: linear-gradient(to top, var(--rule) 1px, transparent 1px) local 0 0 / 100% var(--line);
   color: var(--ink);
   font-size: 1rem;
   line-height: var(--line);

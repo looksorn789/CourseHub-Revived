@@ -284,8 +284,8 @@ export function Post({
               data-guide="post-comments"
             >
               <MessageCircle className="mr-1 h-4 w-4" />
-              <span className="text-xs">{post.comments.length || "Comment"}</span>
-              {post.comments.length > 0 && <span className="sr-only">comments</span>}
+              <span className="text-xs">{post.commentCount || "Comment"}</span>
+              {post.commentCount > 0 && <span className="sr-only">comments</span>}
             </Button>
           </div>
           <div className="flex items-center space-x-2">

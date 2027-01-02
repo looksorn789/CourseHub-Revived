@@ -1,496 +1,256 @@
-import { useState, useEffect } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "../ui/Dialog";
-import { Avatar, AvatarImage, AvatarFallback } from "../ui/Avatar";
-import Button from "../ui/Button";
-import Input from "../ui/Input";
-import BookLoader from "../ui/BookLoader";
-import ScrollArea from "../ui/ScrollArea";
-import { Separator } from "../ui/Separator";
-import { formatDistanceToNow } from "date-fns";
-import { X, Hash, MessageCircle, Share2, Send } from "lucide-react";
-import ReactionBar from "./ReactionBar";
-import CommentService from "../../services/commentService";
-import { Comment } from "../comments/Comment";
-import { PostImageGrid } from "./PostImages";
-import { channelPathFor } from "../../utils/postTransform";
-import TagLink from "./TagLink";
-import ShareModal from "./ShareModal";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { formatDistanceToNow } from "date-fns";
+import { Loader2, Share2 } from "lucide-react";
 import { toast } from "react-toastify";
-import TextareaAutosize from "react-textarea-autosize";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/Dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "../ui/Avatar";
+import BookLoader from "../ui/BookLoader";
+import { Comment } from "../comments/Comment";
+import CommentBox from "../comments/CommentBox";
+import CommentService from "../../services/commentService";
+import { channelPathFor } from "../../utils/postTransform";
+import { getCached, invalidateCached, setCached } from "../../utils/queryCache";
+import { useMe } from "../../utils/useMe";
+import { PostImageGrid } from "./PostImages";
+import ReactionBar from "./ReactionBar";
 import SaveButton from "./SaveButton";
-import { generateAvatarSvg } from "../../utils/avatarUtils";
-import { getUserProfile } from "../../services/profileService";
+import ShareModal from "./ShareModal";
+import TagLink from "./TagLink";
 
-export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
+/** Changes the comment or reply with this id, wherever it is in the list. */
+const updateById = (comments, id, change) =>
+  comments.map((c) => (c._id === id ? change(c) : { ...c, replies: (c.replies || []).map((r) => (r._id === id ? change(r) : r)) }));
+
+/** A post on its own, with its comments. onCommentCount(postId, n) keeps the list behind it right. */
+export function FullPostModal({ post, isOpen, onClose, currentUserId, onCommentCount }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const me = useMe();
   const [shareOpen, setShareOpen] = useState(false);
-  // Channel name -> the channel (just close if we're already there).
-  const openAuthor = () => {
-    if (!post.author.username || post.author.username === "anonymous") return;
+  const [comments, setComments] = useState([]);
+  const [total, setTotal] = useState(post.commentCount || 0);
+  const [page, setPage] = useState(0); // the last one loaded
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const scroller = useRef(null);
+  const commentsTop = useRef(null);
+  const draftKey = `draft:comment:${post.id}`;
+
+  const loadPage = useCallback(
+    async (next, isGone = () => false) => {
+      setLoading(true);
+      setFailed(false);
+      try {
+        const { data } = await CommentService.getComments(post.id, next);
+        if (isGone()) return;
+        // Skip what we have: new comments push older ones to the next page.
+        setComments((prev) => [...prev, ...data.comments.filter((c) => !prev.some((p) => p._id === c._id))]);
+        setTotal(data.total);
+        setPage(next);
+        setHasMore(next < data.total_pages);
+      } catch {
+        if (!isGone()) setFailed(true);
+      }
+      if (!isGone()) setLoading(false);
+    },
+    [post.id],
+  );
+
+  useEffect(() => {
+    let gone = false;
+    setComments([]);
+    loadPage(1, () => gone);
+    return () => {
+      gone = true;
+    };
+  }, [loadPage]);
+
+  // Tell the list once the real number is known or changes.
+  const report = useRef(onCommentCount);
+  report.current = onCommentCount;
+  useEffect(() => {
+    if (page) report.current?.(post.id, total);
+  }, [page, post.id, total]);
+
+  // Says what went wrong, then lets the comment know so it keeps the words.
+  const attempt = async (request, problem) => {
+    try {
+      return (await request).data;
+    } catch (error) {
+      toast.error(problem);
+      throw error;
+    }
+  };
+
+  const addComment = async (content) => {
+    const added = await attempt(CommentService.createComment(post.id, { content }), "Couldn't post your comment. Please try again.");
+    setComments((prev) => [added, ...prev]);
+    setTotal((n) => n + 1);
+    commentsTop.current?.scrollIntoView({ block: "nearest" });
+  };
+  const addReply = async (parentId, content) => {
+    const added = await attempt(CommentService.createReply(parentId, { content }), "Couldn't post your reply. Please try again.");
+    setComments((prev) => updateById(prev, parentId, (c) => ({ ...c, replies: [...(c.replies || []), added] })));
+  };
+  const editComment = async (id, content) => {
+    const saved = await attempt(CommentService.updateComment(id, content), "Couldn't save your change. Please try again.");
+    setComments((prev) => updateById(prev, id, (c) => ({ ...c, ...saved })));
+  };
+  const deleteComment = async (id) => {
+    await attempt(CommentService.deleteComment(id), "Couldn't delete it. Please try again.");
+    if (comments.some((c) => c._id === id)) setTotal((n) => Math.max(0, n - 1));
+    setComments((prev) =>
+      prev.filter((c) => c._id !== id).map((c) => ({ ...c, replies: (c.replies || []).filter((r) => r._id !== id) })),
+    );
+  };
+  const likeComment = async (id) => {
+    const like = await attempt(CommentService.toggleLike(id), "Couldn't save your like. Please try again.");
+    setComments((prev) => updateById(prev, id, (c) => ({ ...c, ...like })));
+  };
+
+  const openProfile = (username) => {
+    if (!username || username === "anonymous") return;
     onClose();
-    navigate(`/profile/${post.author.username}`);
+    navigate(`/profile/${username}`);
   };
   const openChannel = () => {
     const path = channelPathFor(post);
     onClose();
-    if (path && location.pathname !== path) navigate(path);
-  };
-  const [comments, setComments] = useState([]);
-  const [newComment, setNewComment] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [currentUser, setCurrentUser] = useState({
-    name: "",
-    username: "",
-    avatarUrl: "",
-    initials: "",
-  });
-
-  useEffect(() => {
-    const fetchCurrentUser = async () => {
-      try {
-        const { data, error } = await getUserProfile();
-        if (data && data.profile) {
-          const { first_name, last_name, avatar_config } = data.profile;
-          const fullName = `${first_name} ${last_name}`;
-          const username = data.username;
-          let avatarUrl = "";
-
-          if (avatar_config) {
-            const { style, seed, options } = avatar_config;
-            const svg = generateAvatarSvg(style, seed, options);
-            avatarUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-          }
-
-          setCurrentUser({
-            name: fullName,
-            username: username,
-            avatarUrl: avatarUrl,
-            initials: `${first_name?.[0] || ""}${last_name?.[0] || ""}`,
-            id: data._id,
-          });
-        }
-      } catch (error) {
-        console.error("Error fetching current user:", error);
-      }
-    };
-
-    fetchCurrentUser();
-  }, []);
-
-  useEffect(() => {
-    if (isOpen && post?.id) {
-      fetchComments();
-    }
-  }, [isOpen, post?.id]);
-
-  const fetchComments = async () => {
-    try {
-      setLoading(true);
-      const response = await CommentService.getComments(post.id, page);
-      console.log("Fetched comments from fetchComments:", response.data);
-
-      const newComments = response.data.comments;
-
-      setComments((prev) =>
-        page === 1 ? newComments : [...prev, ...newComments],
-      );
-      setHasMore(response.data.page < response.data.total_pages);
-    } catch (error) {
-      console.error("Error fetching comments:", error);
-      toast.error("Failed to load comments");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAddComment = async () => {
-    if (!newComment.trim()) return;
-
-    try {
-      const response = await CommentService.createComment(post.id, {
-        content: newComment,
-      });
-
-      console.log("New comment response:", response.data);
-
-      setComments((prev) => [response.data, ...prev]);
-      setNewComment("");
-      toast.success("Comment posted successfully");
-    } catch (error) {
-      console.error("Error posting comment:", error);
-      toast.error("Failed to post comment");
-    }
-  };
-
-  const handleEditComment = async (commentId, content) => {
-    if (!commentId) {
-      console.error("Cannot edit comment: commentId is undefined");
-      return;
-    }
-    try {
-      const response = await CommentService.updateComment(commentId, content);
-
-      setComments((prev) =>
-        prev.map((comment) =>
-          comment._id === commentId ? { ...comment, ...response.data } : comment,
-        ),
-      );
-
-      toast.success("Comment updated successfully");
-    } catch (error) {
-      console.error("Error updating comment:", error);
-      toast.error("Failed to update comment");
-    }
-  };
-
-  const handleDeleteComment = async (commentId) => {
-    if (!commentId) {
-      console.error("Cannot delete comment: commentId is undefined");
-      return;
-    }
-    try {
-      await CommentService.deleteComment(commentId);
-
-      setComments((prev) =>
-        prev.filter((comment) => comment._id !== commentId),
-      );
-      toast.success("Comment deleted successfully");
-    } catch (error) {
-      console.error("Error deleting comment:", error);
-      toast.error("Failed to delete comment");
-    }
-  };
-
-  const handleAddReply = async (commentId, content, mentionedUser) => {
-    try {
-      const response = await CommentService.createReply(commentId, {
-        content,
-        mentionedUser,
-      });
-
-      setComments((prev) =>
-        prev.map((comment) => {
-          if (comment._id === commentId) {
-            return {
-              ...comment,
-              replies: [...(comment.replies || []), response.data],
-              reply_count: (comment.reply_count || 0) + 1,
-            };
-          }
-          return comment;
-        }),
-      );
-
-      toast.success("Reply posted successfully");
-    } catch (error) {
-      console.error("Error posting reply:", error);
-      toast.error("Failed to post reply");
-    }
-  };
-
-  const handleEditReply = async (replyId, content) => {
-    try {
-      const response = await CommentService.updateComment(replyId, content);
-
-      setComments((prevComments) =>
-        prevComments.map((comment) => {
-          if (comment.replies && comment.replies.length > 0) {
-            const updatedReplies = comment.replies.map((reply) => {
-              if (reply._id === replyId) {
-                return { ...reply, ...response.data };
-              }
-              return reply;
-            });
-            return {
-              ...comment,
-              replies: updatedReplies,
-            };
-          }
-          return comment;
-        }),
-      );
-
-      toast.success("Reply updated successfully");
-    } catch (error) {
-      console.error("Error updating reply:", error);
-      toast.error("Failed to update reply");
-    }
-  };
-
-  const handleToggleLike = async (commentId) => {
-    try {
-      const { data } = await CommentService.toggleLike(commentId);
-      const update = (c) => (c._id === commentId ? { ...c, ...data } : c);
-      setComments((prev) =>
-        prev.map((comment) => ({ ...update(comment), replies: (comment.replies || []).map(update) })),
-      );
-    } catch (error) {
-      toast.error(error.message || "Failed to like comment");
-    }
-  };
-
-  const handleDeleteReply = async (replyId) => {
-    try {
-      await CommentService.deleteComment(replyId);
-
-      setComments((prevComments) =>
-        prevComments.map((comment) => {
-          if (comment.replies && comment.replies.length > 0) {
-            const updatedReplies = comment.replies.filter(
-              (reply) => reply._id !== replyId,
-            );
-            return {
-              ...comment,
-              replies: updatedReplies,
-            };
-          }
-          return comment;
-        }),
-      );
-
-      toast.success("Reply deleted successfully");
-    } catch (error) {
-      console.error("Error deleting reply:", error);
-      toast.error("Failed to delete reply");
-    }
-  };
-
-
-  if (!post) {
-    return null;
-  }
-
-  const loadMoreComments = () => {
-    setPage((prev) => prev + 1);
-    fetchComments();
+    if (path && location.pathname !== path) navigate(path); // just close if we're already there
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[800px] w-[95vw] h-[95vh] p-0 overflow-hidden rounded-3xl bg-gradient-to-br from-white via-green-50 to-blue-50 flex flex-col shadow-xl">
-        <DialogTitle className="sr-only">Post Details</DialogTitle>
-        <DialogDescription className="sr-only">
-          Full view of post and comments
-        </DialogDescription>
-        {/* Header */}
-        <div className="flex-shrink-0 sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-gray-100 py-4 px-4 sm:px-6">
-          <div className="flex justify-between items-center max-w-3xl mx-auto">
-            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-              <button type="button" onClick={openAuthor} aria-label={`${post.author.name}'s profile`} className="relative shrink-0 rounded-full">
-                <div className="absolute inset-0 bg-gradient-to-br from-green-400 to-green-600 rounded-full blur-sm opacity-50" />
-                <Avatar className="h-12 w-12 border-2 border-white relative">
-                  <AvatarImage src={post.author.image} />
-                  <AvatarFallback className="bg-gradient-to-br from-green-400 to-green-600 text-white">
-                    {post.author.name[0]}
-                  </AvatarFallback>
-                </Avatar>
-              </button>
-              <div className="min-w-0">
-                <button
-                  type="button"
-                  onClick={openAuthor}
-                  className="block text-left font-semibold text-gray-900 hover:text-green-700 hover:underline underline-offset-2"
-                >
-                  {post.author.name}
-                </button>
-                <div className="flex flex-wrap items-center text-sm text-gray-500 mt-0.5">
-                  <Hash className="h-4 w-4 mr-1 shrink-0 text-green-500" />
-                  <button
-                    type="button"
-                    onClick={openChannel}
-                    className="min-w-0 max-w-[12rem] truncate font-medium hover:text-green-600 sm:max-w-none hover:underline underline-offset-2 transition-colors duration-200"
-                  >
-                    {post.author.channel}
-                  </button>
-                  <span className="mx-2">•</span>
-                  <time className="text-gray-400">
-                    {formatDistanceToNow(new Date(post.timestamp), {
-                      addSuffix: true,
-                    })}
-                  </time>
-                </div>
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="rounded-full hover:bg-gray-100"
-            >
-              <X className="h-5 w-5" />
-            </Button>
-          </div>
-        </div>
-
-        <ScrollArea className="flex-grow">
-          <div className="px-4 py-6 sm:px-6 sm:py-8">
-            <div className="max-w-3xl mx-auto space-y-6">
-              <div className="space-y-4">
-                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
-                  {post.title}
-                </h1>
-
-                {post.tags?.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {post.tags.map((tag, index) => (
-                      <TagLink
-                        key={`${tag}-${index}`}
-                        tag={tag}
-                        onNavigate={onClose}
-                        className="px-3 py-1 bg-gradient-to-r from-green-50 to-green-100 text-green-700 text-sm font-medium rounded-full"
-                      />
-                    ))}
-                  </div>
-                )}
-
-                <div className="prose prose-lg prose-green">
-                  <p className="whitespace-pre-line text-gray-700 leading-relaxed">
-                    {post.content}
-                  </p>
-                </div>
-                <PostImageGrid images={post.images} className="mt-4" />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between py-4">
-                <div className="flex items-center gap-1 sm:gap-6">
-                  <ReactionBar post={post} size="lg" />
-                  <Button
-                    variant="ghost"
-                    className="rounded-full hover:bg-gray-100"
-                  >
-                    <MessageCircle className="h-5 w-5 mr-2 text-green-600" />
-                    <span className="text-gray-600">{comments.length}</span>
-                  </Button>
-                </div>
-                <div className="flex items-center">
-                  <Button
-                    variant="ghost"
-                    aria-label="Share post"
-                    className="rounded-full hover:bg-gray-100"
-                    onClick={() => setShareOpen(true)}
-                  >
-                    <Share2 className="h-5 w-5 text-green-600" />
-                  </Button>
-                  <SaveButton post={post} className="text-green-600 hover:bg-gray-100" iconClassName="h-5 w-5" />
-                </div>
-                <ShareModal post={post} open={shareOpen} onOpenChange={setShareOpen} />
-              </div>
-
-              <Separator className="my-8" />
-
-              <div className="space-y-8">
-                <h2 className="text-2xl font-semibold text-gray-900">
-                  Comments
-                </h2>
-
-                {loading ? (
-                  <BookLoader className="py-8" />
-                ) : comments.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-green-200 bg-green-50/50 px-6 py-10 text-center">
-                    <p className="text-base font-semibold text-gray-800">No comments yet</p>
-                    <p className="mt-1 text-sm text-gray-500">
-                      Be the first to comment!
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-6">
-                    {comments.map((comment, index) =>
-                      comment && comment._id ? (
-                        <Comment
-                          key={comment._id}
-                          comment={comment}
-                          currentUserId={currentUserId}
-                          onAddReply={handleAddReply}
-                          onEditComment={handleEditComment}
-                          onDeleteComment={handleDeleteComment}
-                          onEditReply={handleEditReply}
-                          onDeleteReply={handleDeleteReply}
-                          onToggleLike={handleToggleLike}
-                          viewer={currentUser.name ? currentUser : null}
-                        />
-                      ) : (
-                        <div key={`comment-placeholder-${index}`}>
-                          <p className="text-gray-500 italic">
-                            Invalid comment data
-                          </p>
-                        </div>
-                      ),
-                    )}
-
-                    {hasMore && (
-                      <Button
-                        variant="outline"
-                        onClick={loadMoreComments}
-                        className="w-full rounded-xl border-gray-200 text-green-600 hover:text-green-700 hover:bg-green-50"
-                      >
-                        Load More Comments
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </ScrollArea>
-
-        <div className="flex-shrink-0 sticky bottom-0 bg-white/80 backdrop-blur-lg border-t border-gray-100 py-4 px-4 sm:px-6">
-          <div className="flex items-start gap-4 max-w-3xl mx-auto">
-            <Avatar className="h-12 w-12 border-2 border-white relative">
-              {currentUser.avatarUrl ? (
-                <AvatarImage
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.name}
-                />
-              ) : (
-                <AvatarFallback className="bg-gradient-to-br from-green-400 to-green-600 text-white">
-                  {currentUser.initials || currentUser.name?.[0] || "?"}
-                </AvatarFallback>
-              )}
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        // Start at the post itself, without a ring around the first button.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          scroller.current?.focus();
+        }}
+        // While replying or editing, Escape only closes that box.
+        onEscapeKeyDown={(e) => e.target.closest?.("[data-cancels]") && e.preventDefault()}
+        className="flex h-[100dvh] max-w-none flex-col gap-0 overflow-hidden border-0 bg-[var(--sheet)] p-0 shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-[46rem] sm:rounded-2xl [&>button:last-child]:right-4 [&>button:last-child]:top-4 [&>button:last-child]:rounded-full [&>button:last-child]:p-2.5 [&>button:last-child]:opacity-100 [&>button:last-child]:hover:bg-[color:var(--hover)]"
+      >
+        <header className="flex shrink-0 items-center gap-3 border-b border-[color:var(--rule)] py-3.5 pl-5 pr-16 sm:pl-10">
+          <button type="button" onClick={() => openProfile(post.author.username)} aria-label={`${post.author.name}'s profile`} className="shrink-0 rounded-full">
+            <Avatar className="h-10 w-10 bg-green-100">
+              <AvatarImage src={post.author.image} alt="" />
+              <AvatarFallback>{post.author.name[0]}</AvatarFallback>
             </Avatar>
-            <div className="flex-1">
-              <div className="relative bg-white rounded-2xl shadow-sm border border-gray-200 hover:border-green-300 transition-all duration-200">
-                <TextareaAutosize
-                  value={newComment}
-                  onChange={(e) => setNewComment(e.target.value)}
-                  placeholder="Add a comment..."
-                  data-guide="comment-text"
-                  minRows={1}
-                  maxRows={5}
-                  className="w-full py-3 px-4 text-gray-700 text-sm rounded-2xl resize-none focus:outline-none focus:ring-0 pr-12"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleAddComment();
-                    }
-                  }}
-                />
-                <Button
-                  size="sm"
-                  className={`absolute right-2 bottom-2 rounded-full w-8 h-8 p-0 transition-all duration-200 
-                    ${
-                      newComment.trim()
-                        ? "bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white shadow-md"
-                        : "bg-gray-100 text-gray-400 cursor-not-allowed"
-                    }`}
-                  onClick={handleAddComment}
-                  data-guide="comment-send"
-                  disabled={!newComment.trim()}
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
-              </div>
+          </button>
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => openProfile(post.author.username)}
+              className="block max-w-full truncate text-left text-sm font-semibold text-gray-900 underline-offset-2 hover:text-green-700 hover:underline"
+            >
+              {post.author.name}
+            </button>
+            <p className="flex text-xs text-gray-500">
+              <button type="button" onClick={openChannel} className="min-w-0 truncate font-medium text-green-700 underline-offset-2 hover:underline">
+                {post.author.channel}
+              </button>
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              <time className="shrink-0" dateTime={new Date(post.timestamp).toISOString()}>
+                {formatDistanceToNow(new Date(post.timestamp), { addSuffix: true })}
+              </time>
+            </p>
+          </div>
+        </header>
+
+        <div ref={scroller} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-6 outline-none sm:px-10 sm:pt-8">
+          <DialogTitle className="font-display text-2xl font-semibold leading-tight tracking-tight text-gray-900 [overflow-wrap:anywhere] sm:text-[2rem]">
+            {post.title}
+          </DialogTitle>
+          <DialogDescription className="sr-only">The post and its comments</DialogDescription>
+          <p className="mt-4 whitespace-pre-line text-base leading-7 text-gray-700 [overflow-wrap:anywhere] sm:text-[1.0625rem] sm:leading-8">
+            {post.content}
+          </p>
+          <PostImageGrid images={post.images} className="mt-6" />
+          {post.tags?.length > 0 && (
+            <div className="mt-6 flex flex-wrap gap-x-4 gap-y-1.5">
+              {post.tags.map((tag) => (
+                <TagLink key={tag} tag={tag} onNavigate={onClose} className="text-sm text-gray-600" />
+              ))}
+            </div>
+          )}
+
+          <div className="-mx-2.5 mt-5 flex items-center justify-between">
+            <ReactionBar post={post} />
+            <div className="flex items-center">
+              <button
+                type="button"
+                aria-label="Share post"
+                onClick={() => setShareOpen(true)}
+                className="rounded-full p-2.5 text-gray-600 hover:bg-[color:var(--hover)] hover:text-green-700"
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+              <SaveButton post={post} />
             </div>
           </div>
+          <ShareModal post={post} open={shareOpen} onOpenChange={setShareOpen} />
+
+          <section aria-label="Comments" className="mt-5 border-t border-[color:var(--rule)] pt-6">
+            <h3 ref={commentsTop} className="scroll-mt-6 font-display text-lg font-semibold text-gray-900">
+              {total ? `${total} ${total === 1 ? "comment" : "comments"}` : "Comments"}
+            </h3>
+            {comments.length > 0 && (
+              <ul className="mt-5 space-y-6">
+                {comments.map((comment) => (
+                  <Comment
+                    key={comment._id}
+                    comment={comment}
+                    currentUserId={currentUserId}
+                    onReply={addReply}
+                    onEdit={editComment}
+                    onDelete={deleteComment}
+                    onLike={likeComment}
+                    onOpenProfile={openProfile}
+                  />
+                ))}
+              </ul>
+            )}
+            {loading && page === 0 && <BookLoader className="py-8" />}
+            {!loading && !failed && !comments.length && <p className="mt-2 text-sm text-gray-600">Nobody has replied yet. Start the conversation below.</p>}
+            {failed && (
+              <p role="alert" className="mt-4 text-sm text-gray-700">
+                Couldn't load the comments.{" "}
+                <button type="button" onClick={() => loadPage(page + 1)} className="font-semibold text-green-800 underline underline-offset-2">
+                  Try again
+                </button>
+              </p>
+            )}
+            {hasMore && !failed && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => loadPage(page + 1)}
+                className="mt-6 inline-flex h-10 items-center text-sm font-semibold text-green-800 underline-offset-2 hover:underline disabled:opacity-60"
+              >
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Show more comments
+              </button>
+            )}
+          </section>
         </div>
+
+        <footer className="flex shrink-0 items-end gap-3 border-t border-[color:var(--rule)] px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-10">
+          <Avatar className="mb-0.5 h-10 w-10 bg-green-100 max-sm:hidden">
+            <AvatarImage src={me.avatar} alt="" />
+            <AvatarFallback>{me.name?.[0]}</AvatarFallback>
+          </Avatar>
+          <CommentBox
+            label="Write a comment"
+            sendLabel="Post comment"
+            guide={{ text: "comment-text", send: "comment-send" }}
+            start={getCached(draftKey) || ""}
+            onType={(text) => (text ? setCached(draftKey, text) : invalidateCached(draftKey))}
+            onSend={addComment}
+          />
+        </footer>
       </DialogContent>
     </Dialog>
   );

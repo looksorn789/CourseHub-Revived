@@ -278,7 +278,8 @@ export function ChannelProfile() {
       const previous = channelPosts.find((p) => p.id === postId);
       const transformedPost = {
         ...(await transformPost(updated, channelData.name, channelData.slug)),
-        // The update response has no reactions; keep the ones we have.
+        // The update response has no reactions or comment count; keep ours.
+        commentCount: previous?.commentCount || 0,
         reactionCounts: previous?.reactionCounts || {},
         myReaction: previous?.myReaction || null,
       };
@@ -588,6 +589,9 @@ export function ChannelProfile() {
             isOpen={!!selectedPost}
             onClose={() => setSelectedPost(null)}
             currentUserId={currentUserId}
+            onCommentCount={(postId, commentCount) =>
+              setChannelPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, commentCount } : p)))
+            }
           />
         )}
       </AnimatePresence>

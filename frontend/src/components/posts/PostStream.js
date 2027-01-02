@@ -151,6 +151,9 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
     toast.success("Post deleted");
   };
 
+  const setCommentCount = (postId, commentCount) =>
+    setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, commentCount } : p)));
+
   const handleAuthorBlocked = (authorId) => setPosts((prev) => prev.filter((p) => p.author.id !== authorId));
 
   if (loading) {
@@ -213,6 +216,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
             isOpen={!!selectedPost}
             onClose={() => setSelectedPost(null)}
             currentUserId={currentUserId}
+            onCommentCount={setCommentCount}
           />
         )}
       </AnimatePresence>

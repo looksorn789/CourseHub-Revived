@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye, Loader2, PenLine } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/Dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/Select";
@@ -64,7 +64,6 @@ function PostForm({ initialData, channel, channels, onChannelChange, onSubmit, o
   const [imageChanges, setImageChanges] = useState(() => imageChangesFor(initialData?.images));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [showPreview, setShowPreview] = useState(false); // phones show one page at a time
   const { kept, added } = usePhotoUrls(imageChanges);
 
   const allTags = withTag(tags, newTag); // with one you typed but didn't add yet
@@ -92,7 +91,6 @@ function PostForm({ initialData, channel, channels, onChannelChange, onSubmit, o
     const problem = titleProblem(title.trim()) || contentProblem(content.trim());
     if (problem) {
       setError(problem);
-      setShowPreview(false);
       return;
     }
     setSaving(true);
@@ -118,9 +116,13 @@ function PostForm({ initialData, channel, channels, onChannelChange, onSubmit, o
     `inline-flex h-10 items-center gap-1.5 whitespace-nowrap px-2 text-sm font-medium ${active ? "text-green-800" : "text-gray-600"}`;
   const label = "text-sm font-medium text-gray-700";
 
+  const preview = (
+    <PostPreview title={title} content={content} tags={allTags} images={[...kept, ...added]} channelName={channel?.name} />
+  );
+
   return (
     <div className="post-book">
-      <form onSubmit={handleSubmit} className={`post-page post-page-left ${showPreview ? "max-md:hidden" : ""}`}>
+      <form onSubmit={handleSubmit} className="post-page post-page-left">
         <div className="writing-area min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-6 pt-5 sm:px-8">
           <div>
             <DialogTitle className="pr-10 font-display text-3xl font-semibold tracking-tight text-green-900">
@@ -193,6 +195,17 @@ function PostForm({ initialData, channel, channels, onChannelChange, onSubmit, o
           <PostImagePicker value={imageChanges} onChange={setImageChanges} disabled={saving} />
 
           <TagPicker tags={tags} onChange={setTags} text={newTag} onTextChange={setNewTag} disabled={saving} />
+
+          <details
+            className="group border-y border-[color:var(--rule)] md:hidden"
+            onToggle={(e) => e.currentTarget.open && e.currentTarget.scrollIntoView({ behavior: "smooth", block: "start" })}
+          >
+            <summary className="flex h-12 cursor-pointer list-none items-center justify-between rounded text-sm font-medium text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 [&::-webkit-details-marker]:hidden">
+              Preview
+              <ChevronDown className="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="pb-5 pt-2">{preview}</div>
+          </details>
         </div>
 
         <div className="shrink-0 border-t border-[color:var(--rule)] px-5 py-3 sm:px-8">
@@ -206,10 +219,6 @@ function PostForm({ initialData, channel, channels, onChannelChange, onSubmit, o
               </button>
             )}
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setShowPreview(true)} className={`${tab(true)} md:hidden`}>
-                <Eye className="h-4 w-4" aria-hidden="true" />
-                <span className="max-[359px]:sr-only">Preview</span>
-              </button>
               <button
                 type="submit"
                 data-guide="post-create"
@@ -224,16 +233,11 @@ function PostForm({ initialData, channel, channels, onChannelChange, onSubmit, o
         </div>
       </form>
 
-      <section aria-label="Preview" className={`post-page post-page-right ${showPreview ? "" : "max-md:hidden"}`}>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
+      {/* Wide screens only (PostModal.css); phones have the fold-out one above. */}
+      <section aria-label="Preview" className="post-page post-page-right">
+        <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-6 pt-8">
           <p className="mb-6 font-display text-sm text-gray-500">Preview</p>
-          <PostPreview title={title} content={content} tags={allTags} images={[...kept, ...added]} channelName={channel?.name} />
-        </div>
-        <div className="shrink-0 border-t border-[color:var(--rule)] px-5 py-3 md:hidden">
-          <button type="button" onClick={() => setShowPreview(false)} className={tab(true)}>
-            <PenLine className="h-4 w-4" aria-hidden="true" />
-            Keep writing
-          </button>
+          {preview}
         </div>
       </section>
     </div>
@@ -247,7 +251,15 @@ function PostForm({ initialData, channel, channels, onChannelChange, onSubmit, o
 export function PostModal({ isOpen, onClose, onSubmit, initialData = null, channel = null, channels = [], onChannelChange }) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="block max-w-none gap-0 border-0 bg-transparent p-0 shadow-2xl md:max-w-[min(64rem,calc(100vw-3rem))] md:rounded-xl [&>button:last-child]:right-5 [&>button:last-child]:top-5 [&>button:last-child]:rounded-full [&>button:last-child]:bg-[var(--sheet)] [&>button:last-child]:p-1.5 [&>button:last-child]:opacity-100">
+      <DialogContent
+        // Start at the title. On touch screens that would open the keyboard.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          const touch = window.matchMedia("(pointer: coarse)").matches;
+          (touch ? e.currentTarget : document.getElementById("post-title"))?.focus();
+        }}
+        className="block outline-none max-w-none gap-0 border-0 bg-transparent p-0 shadow-2xl md:max-w-[min(64rem,calc(100vw-3rem))] md:rounded-xl [&>button:last-child]:right-5 [&>button:last-child]:top-5 [&>button:last-child]:rounded-full [&>button:last-child]:bg-[var(--sheet)] [&>button:last-child]:p-1.5 [&>button:last-child]:opacity-100"
+      >
         <PostForm
           initialData={initialData}
           channel={channel}

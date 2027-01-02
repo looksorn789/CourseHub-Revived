@@ -61,7 +61,7 @@ export async function transformPost(post, channelName, channelSlug) {
     tags: post.tags || [],
     timestamp: new Date(post.created_at || Date.now()),
     likes: 0,
-    comments: [],
+    commentCount: post.comment_count || 0,
     type: post.type || "discussion",
     metadata: post.metadata || {},
     view_count: post.view_count || 0,
