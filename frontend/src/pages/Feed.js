@@ -1,8 +1,10 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Compass } from "lucide-react";
+import HomeComposer from "../components/posts/HomeComposer";
 import PostStream, { PER_PAGE } from "../components/posts/PostStream";
 import PostService from "../services/postService";
+import { useMe } from "../utils/useMe";
 
 function EmptyFeed() {
   const navigate = useNavigate();
@@ -26,11 +28,34 @@ function EmptyFeed() {
   );
 }
 
+function Greeting() {
+  const { firstName } = useMe();
+
+  const hour = new Date().getHours();
+  const part = hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 18 ? "afternoon" : "evening";
+  return (
+    <h1 className="mb-6 font-display text-3xl font-semibold tracking-tight text-green-900 sm:text-4xl">
+      Good {part}
+      {firstName && `, ${firstName}`}
+    </h1>
+  );
+}
+
 /** Home feed: posts from joined channels, friends, and the user's own posts. */
 export function Feed() {
   const loadPage = useCallback(
     async (page) => (await PostService.getFeed(page, PER_PAGE)).data,
     [],
   );
-  return <PostStream cacheKey="feed" loadPage={loadPage} empty={<EmptyFeed />} />;
+  // A new key loads the feed again, with your new post on top.
+  const [posted, setPosted] = useState(0);
+  return (
+    <>
+      <div className="px-4 pb-2 pt-8 sm:pt-10">
+        <Greeting />
+        <HomeComposer onPosted={() => setPosted((n) => n + 1)} />
+      </div>
+      <PostStream key={posted} cacheKey="feed" loadPage={loadPage} empty={<EmptyFeed />} />
+    </>
+  );
 }

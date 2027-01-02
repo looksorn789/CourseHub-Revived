@@ -18,9 +18,9 @@ export { PER_PAGE };
 /**
  * A paginated list of post cards with the full post view, edit/delete for
  * the author and "Load more". `loadPage(page)` returns the API's
- * { posts, page, total_pages }.
+ * { posts, page, total_pages }. Pass sheet={false} when it's already on a card.
  */
-export default function PostStream({ loadPage: fetchPage, empty = null, header = null, onTotal, cacheKey = null }) {
+export default function PostStream({ loadPage: fetchPage, empty = null, header = null, onTotal, cacheKey = null, sheet = true }) {
   // With a cacheKey, start from the cached first page (instant), then refresh.
   const storeKey = cacheKey ? `posts:${cacheKey}` : null;
   const [cached] = useState(() => (storeKey ? getCached(storeKey) : undefined));
@@ -176,19 +176,21 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
   return (
     <div className="w-full px-4 py-6 sm:py-8">
       {header}
-      <AnimatePresence>
-        {posts.map((post) => (
-          <Post
-            key={post.id}
-            post={post}
-            onClick={() => setSelectedPost(post)}
-            onEdit={handleEditPost}
-            onDelete={handleDeletePost}
-            onAuthorBlocked={handleAuthorBlocked}
-            currentUserId={currentUserId}
-          />
-        ))}
-      </AnimatePresence>
+      <div className={sheet ? "sheet" : "-mx-4"}>
+        <AnimatePresence>
+          {posts.map((post) => (
+            <Post
+              key={post.id}
+              post={post}
+              onClick={() => setSelectedPost(post)}
+              onEdit={handleEditPost}
+              onDelete={handleDeletePost}
+              onAuthorBlocked={handleAuthorBlocked}
+              currentUserId={currentUserId}
+            />
+          ))}
+        </AnimatePresence>
+      </div>
 
       {hasMore && (
         <div className="mt-4 text-center">
@@ -196,7 +198,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
             type="button"
             onClick={loadMore}
             disabled={loadingMore}
-            className="inline-flex items-center rounded-full bg-green-50 px-5 py-2 text-sm font-medium text-green-700 hover:bg-green-100 disabled:opacity-60"
+            className="inline-flex items-center rounded-xl border border-[color:var(--rule-strong)] px-5 py-2 text-sm font-medium text-green-800 hover:bg-[color:var(--hover)] disabled:opacity-60"
           >
             {loadingMore && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Load more posts

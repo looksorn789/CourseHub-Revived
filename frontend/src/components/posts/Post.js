@@ -1,11 +1,10 @@
-import { useState, useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import {
   MessageCircle,
   Share2,
   MoreHorizontal,
-  Hash,
   Edit,
   Trash2,
   Flag,
@@ -13,7 +12,6 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/Avatar";
-import { Card, CardFooter, CardHeader } from "../ui/Card";
 import Button from "../ui/Button";
 import { motion } from "framer-motion";
 import {
@@ -36,7 +34,7 @@ import BlockUserDialog from "../ui/BlockUserDialog";
 export function Post({
   post,
   onClick,
-  showChannelHash = true,
+  showChannel = true,
   onEdit,
   onDelete,
   onAuthorBlocked,
@@ -48,6 +46,8 @@ export function Post({
   const [shareOpen, setShareOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
+  const text = useRef(null);
+  const [isCut, setIsCut] = useState(false);
   const isAuthor = currentUserId === post.author.id;
   // Stable object so the edit dialog doesn't reset (and drop picked photos)
   // whenever this card re-renders.
@@ -62,6 +62,11 @@ export function Post({
     [post.type, post.title, post.content, post.tags, post.images],
   );
 
+
+  // Offer "Read more" only when some of the text is really hidden.
+  useLayoutEffect(() => {
+    if (!isExpanded) setIsCut(text.current.scrollHeight > text.current.clientHeight + 1);
+  }, [post.content, isExpanded]);
 
   const handleEdit = (e) => {
     e.stopPropagation();
@@ -107,29 +112,24 @@ export function Post({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="w-full"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25 }}
+      className="w-full border-b border-[color:var(--rule)] last:border-b-0"
     >
-      <Card
-        className="mb-6 bg-gradient-to-br from-white via-green-50 to-blue-50 shadow-md hover:shadow-lg transition-all duration-300 rounded-xl overflow-hidden border-none cursor-pointer"
-        onClick={onClick}
-      >
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-3 sm:px-6">
-          <div className="flex min-w-0 items-center space-x-3 sm:space-x-4">
+      <article className="cursor-pointer px-4 py-6 sm:px-8 sm:py-7" onClick={onClick}>
+        <div className="flex items-center justify-between">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={openAuthor}
               aria-label={`${post.author.name}'s profile`}
               className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
             >
-              <div className="p-0.5 rounded-full bg-gradient-to-r from-green-400 to-green-600">
-                <Avatar className="h-10 w-10 border-2 border-white">
-                  <AvatarImage src={post.author.image} alt={post.author.name} />
-                  <AvatarFallback>{post.author.name[0]}</AvatarFallback>
-                </Avatar>
-              </div>
+              <Avatar className="h-10 w-10 bg-green-100">
+                <AvatarImage src={post.author.image} alt="" />
+                <AvatarFallback>{post.author.name[0]}</AvatarFallback>
+              </Avatar>
             </button>
             <div className="min-w-0">
               <button
@@ -140,14 +140,18 @@ export function Post({
                 {post.author.name}
               </button>
               <div className="flex flex-wrap items-center text-xs text-gray-500">
-                {showChannelHash && <Hash className="h-3 w-3 mr-1" />}
-                <button
-                  onClick={handleChannelClick}
-                  className="min-w-0 max-w-[12rem] truncate text-left hover:text-green-600 transition-colors duration-200"
-                >
-                  {post.author.channel}
-                </button>
-                <span className="mx-1">•</span>
+                {showChannel && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleChannelClick}
+                      className="min-w-0 max-w-[12rem] truncate text-left font-medium text-green-700 hover:underline underline-offset-2"
+                    >
+                      {post.author.channel}
+                    </button>
+                    <span className="mx-1.5" aria-hidden="true">·</span>
+                  </>
+                )}
                 <span className="whitespace-nowrap">
                   {formatDistanceToNow(new Date(post.timestamp), {
                     addSuffix: true,
@@ -229,48 +233,50 @@ export function Post({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </CardHeader>
-        <div className="px-4 py-2 sm:px-6">
-          <h2 className="text-lg font-semibold text-gray-900 leading-tight mb-2 transition-colors duration-200 hover:text-green-600">
+        </div>
+        <div className="mt-4">
+          <h2 className="mb-2 font-display text-xl font-semibold leading-snug text-gray-900 transition-colors hover:text-green-800 sm:text-[1.375rem]">
             {post.title}
           </h2>
           <p
-            className={`text-sm text-gray-700 ${!isExpanded ? "line-clamp-3" : ""}`}
+            ref={text}
+            className={`whitespace-pre-line text-[0.9375rem] leading-relaxed text-gray-700 ${!isExpanded ? "line-clamp-3" : ""}`}
           >
             {post.content}
           </p>
-          <PostImageGrid images={post.images} className="mt-3" />
-          {post.content.length > 150 && (
-            <Button
-              variant="link"
-              className="p-0 h-auto text-sm text-green-600 hover:text-green-700"
+          {(isCut || isExpanded) && (
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              className="mt-1 text-sm font-semibold text-green-700 underline-offset-2 hover:underline"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsExpanded(!isExpanded);
               }}
             >
-              {isExpanded ? "See less" : "See more"}
-            </Button>
+              {isExpanded ? "Show less" : "Read more"}
+            </button>
           )}
+          <PostImageGrid images={post.images} className="mt-4" />
           {post.tags && post.tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-2">
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">
               {post.tags.map((tag, index) => (
                 <TagLink
                   key={index}
                   tag={tag}
-                  className="px-2 py-1 text-xs font-medium bg-green-100 text-green-800 rounded-full hover:bg-green-200"
+                  className="text-sm text-gray-600"
                 />
               ))}
             </div>
           )}
         </div>
-        <CardFooter className="flex flex-wrap justify-between items-center pt-2 px-4 pb-4 sm:px-6">
+        <div className="-mx-2.5 mt-4 flex flex-wrap items-center justify-between">
           <div className="flex items-center space-x-2 sm:space-x-4">
             <ReactionBar post={post} />
             <Button
               variant="ghost"
               size="sm"
-              className="p-0 h-auto text-gray-600 hover:text-green-600 transition-colors duration-200"
+              className="h-auto rounded-full px-2.5 py-1 text-gray-600 hover:bg-[color:var(--hover)] hover:text-green-700"
               onClick={(e) => {
                 e.stopPropagation();
                 onClick && onClick();
@@ -278,7 +284,8 @@ export function Post({
               data-guide="post-comments"
             >
               <MessageCircle className="mr-1 h-4 w-4" />
-              <span className="text-xs">{post.comments.length}</span>
+              <span className="text-xs">{post.comments.length || "Comment"}</span>
+              {post.comments.length > 0 && <span className="sr-only">comments</span>}
             </Button>
           </div>
           <div className="flex items-center space-x-2">
@@ -297,9 +304,9 @@ export function Post({
             </Button>
             <SaveButton post={post} />
           </div>
-        </CardFooter>
-      </Card>
-      {/* Outside the Card so clicks in the dialog don't open the post. */}
+        </div>
+      </article>
+      {/* Outside the article so clicks in the dialog don't open the post. */}
       <ShareModal post={post} open={shareOpen} onOpenChange={setShareOpen} />
       <ReportDialog postId={post.id} open={reportOpen} onOpenChange={setReportOpen} />
       <BlockUserDialog
@@ -314,6 +321,7 @@ export function Post({
         onClose={() => setIsEditMode(false)}
         onSubmit={handleEditComplete}
         initialData={editInitialData}
+        channel={{ name: post.author.channel }}
       />
     </motion.div>
   );

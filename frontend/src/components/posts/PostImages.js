@@ -10,10 +10,29 @@ const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 /** Photo grid for a post card or the full post view. */
 export function PostImageGrid({ images = [], className = "" }) {
   if (!images.length) return null;
-  const single = images.length === 1;
+  if (images.length === 1) {
+    // One picture is shown whole, not cropped.
+    return (
+      <a
+        href={images[0]}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        className={`block w-fit ${className}`}
+      >
+        <img
+          src={images[0]}
+          alt="Attachment"
+          loading="lazy"
+          decoding="async"
+          className="max-h-[32rem] max-w-full rounded-lg"
+        />
+      </a>
+    );
+  }
   return (
     <div
-      className={`grid gap-1.5 overflow-hidden rounded-xl ${single ? "grid-cols-1" : "grid-cols-2"} ${className}`}
+      className={`grid grid-cols-2 gap-1.5 overflow-hidden rounded-lg ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       {images.map((url, i) => (
@@ -29,12 +48,23 @@ export function PostImageGrid({ images = [], className = "" }) {
             alt={`Attachment ${i + 1} of ${images.length}`}
             loading="lazy"
             decoding="async"
-            className={`h-full w-full object-cover ${single ? "max-h-96" : "aspect-square"}`}
+            className="aspect-square h-full w-full object-cover"
           />
         </a>
       ))}
     </div>
   );
+}
+
+/** Addresses to show a picker value's photos with: { kept, added }. */
+export function usePhotoUrls({ existing, removed, added }) {
+  const [urls, setUrls] = useState([]);
+  useEffect(() => {
+    const made = added.map((f) => URL.createObjectURL(f));
+    setUrls(made);
+    return () => made.forEach((u) => URL.revokeObjectURL(u));
+  }, [added]);
+  return { kept: existing.filter((u) => !removed.includes(u)), added: urls };
 }
 
 /**
@@ -45,16 +75,8 @@ export function PostImageGrid({ images = [], className = "" }) {
  */
 export function PostImagePicker({ value, onChange, disabled }) {
   const inputRef = useRef(null);
-  const [previews, setPreviews] = useState([]);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const urls = value.added.map((f) => URL.createObjectURL(f));
-    setPreviews(urls);
-    return () => urls.forEach((u) => URL.revokeObjectURL(u));
-  }, [value.added]);
-
-  const kept = value.existing.filter((u) => !value.removed.includes(u));
+  const { kept, added: previews } = usePhotoUrls(value);
   const total = kept.length + value.added.length;
 
   const handleFiles = async (e) => {
@@ -80,53 +102,46 @@ export function PostImagePicker({ value, onChange, disabled }) {
     if (ok.length && room > 0) onChange({ ...value, added: [...value.added, ...ok.slice(0, room)] });
   };
 
-  const tile = "relative h-20 w-20 overflow-hidden rounded-lg border border-gray-200 bg-gray-50";
-  const removeBtn =
-    "absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white hover:bg-black/80 disabled:opacity-50";
+  const photos = [
+    ...kept.map((url) => ({ url, remove: () => onChange({ ...value, removed: [...value.removed, url] }) })),
+    ...previews.map((url, i) => ({
+      url,
+      remove: () => onChange({ ...value, added: value.added.filter((_, j) => j !== i) }),
+    })),
+  ];
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        {kept.map((url) => (
-          <div key={url} className={tile}>
-            <img src={url} alt="" className="h-full w-full object-cover" />
-            <button
-              type="button"
-              aria-label="Remove photo"
-              disabled={disabled}
-              className={removeBtn}
-              onClick={() => onChange({ ...value, removed: [...value.removed, url] })}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
-        {previews.map((url, i) => (
-          <div key={url} className={tile}>
-            <img src={url} alt="" className="h-full w-full object-cover" />
-            <button
-              type="button"
-              aria-label="Remove photo"
-              disabled={disabled}
-              className={removeBtn}
-              onClick={() => onChange({ ...value, added: value.added.filter((_, j) => j !== i) })}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
-        {total < MAX_POST_IMAGES && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => inputRef.current?.click()}
-            className="flex h-20 w-20 flex-col items-center justify-center rounded-lg border border-dashed border-green-300 text-xs text-green-700 hover:bg-green-50 disabled:opacity-50"
-          >
-            <ImagePlus className="mb-1 h-5 w-5" />
-            Add photo
-          </button>
-        )}
-      </div>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      {photos.length > 0 && (
+        <ul className="flex flex-wrap gap-3">
+          {photos.map(({ url, remove }, i) => (
+            <li key={url} className="relative">
+              <img src={url} alt={`Attached ${i + 1}`} className="h-16 w-16 rounded-md object-cover" />
+              <button
+                type="button"
+                aria-label={`Remove photo ${i + 1}`}
+                disabled={disabled}
+                onClick={remove}
+                className="absolute -right-2.5 -top-2.5 rounded-full border border-[color:var(--rule-strong)] bg-[var(--sheet)] p-1 text-gray-600 hover:text-red-600 disabled:opacity-50"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {total < MAX_POST_IMAGES && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => inputRef.current?.click()}
+          className="group inline-flex h-10 items-center gap-2 rounded text-sm font-medium text-green-800 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+        >
+          <ImagePlus className="h-5 w-5" aria-hidden="true" />
+          <span className="underline-offset-4 group-hover:underline">{total ? "Add another photo" : "Add photos"}</span>
+          <span className="font-normal text-gray-500">{total ? `${total} of ${MAX_POST_IMAGES}` : `up to ${MAX_POST_IMAGES}`}</span>
+        </button>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -136,10 +151,7 @@ export function PostImagePicker({ value, onChange, disabled }) {
         aria-label="Upload post photos"
         onChange={handleFiles}
       />
-      <p className="text-xs text-gray-500">
-        Up to {MAX_POST_IMAGES} photos, 5 MB each (PNG, JPEG, WebP, GIF).
-      </p>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="w-full text-sm text-red-600">{error}</p>}
     </div>
   );
 }

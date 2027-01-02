@@ -5,7 +5,7 @@
       "title": "Create a channel",
       "steps": [
         {"press": "nav-explore", "smallScreen": true, "say": "On this screen size, the button is on Explore, so let's go there."},
-        {"press": "channel-new", "say": "Press Create Channel to open the form."},
+        {"press": "channel-new", "say": "Press the + next to My Channels to open the form."},
         {"type": "channel-name", "text": "Biology Study Group", "say": "Give your channel a clear name, so classmates can find it."},
         {"type": "channel-description", "text": "Share notes and help each other study.", "say": "Then describe what people will talk about there."},
         {"press": "channel-next", "say": "Press Next to continue."},
@@ -176,7 +176,7 @@
       "title": "Edit your channel or its images",
       "steps": [
         {"press": "nav-explore", "say": "Open Explore."},
-        {"press": "channel-own", "missing": "You don't own a channel yet. You can create one with Create Channel.", "say": "Your own channels have an Owner badge. I'll open one."},
+        {"press": "channel-own", "missing": "You don't own a channel yet. You can create one with the + next to My Channels.", "say": "Your own channels have an Owner badge. I'll open one."},
         {"press": "channel-edit", "say": "Press Edit Channel."},
         {"point": "channel-edit-name", "say": "Change the name here. The description, category, rules and images are below."},
         {"point": "channel-save", "say": "Save changes updates the channel for everyone, so I'll stop here. The form is open, so go ahead."}

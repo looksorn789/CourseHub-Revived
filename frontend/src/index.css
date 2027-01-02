@@ -18,6 +18,13 @@ html {
 
 @layer base {
   :root {
+    /* Signed-in pages: a desk, sheets of paper on it, and ruled lines. */
+    --desk: #f7f3ea;
+    --sheet: #fffefb;
+    --rule: #e8e1d2;
+    --rule-strong: #b9b3a3;
+    --hover: rgb(35 55 44 / 0.06);
+    --ink: #23372c;
     --page: 255 255 255;
     --snow: 255 255 255;
     --background: 0 0% 100%;
@@ -50,6 +57,12 @@ html {
   /* Dark grey with soft white text. The rest of the palette is in darkPalette.js. */
   .dark {
     color-scheme: dark; /* scrollbars, date pickers, autofill */
+    --desk: #1b1c1f;
+    --sheet: #242629;
+    --rule: #36393d;
+    --rule-strong: #5b6065;
+    --hover: rgb(255 255 255 / 0.06);
+    --ink: #cfe3d6;
     --page: 27 28 31;
     --snow: 236 238 239;
     --background: 216 6% 15%;
@@ -95,6 +108,83 @@ html {
   h3,
   li {
     overflow-wrap: anywhere;
+  }
+}
+
+@layer components {
+  /* A sheet of paper; edge to edge on phones. */
+  .sheet {
+    @apply -mx-4 border-y sm:mx-0 sm:rounded-xl sm:border;
+    border-color: var(--rule);
+    background: var(--sheet);
+  }
+
+  /* A field is a ruled line on the page; the ink runs along it when you're there. */
+  .ink-field {
+    position: relative;
+    border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+  .ink-field::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: #15803d;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s ease-out;
+  }
+  .dark .ink-field::after {
+    background: #4ade80;
+  }
+  .ink-field:focus-within::after {
+    transform: scaleX(1);
+  }
+  .ink-field input {
+    width: 100%;
+    height: 2.75rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 1.0625rem; /* under 16px, iPhones zoom in */
+    outline: none;
+  }
+  .ink-field input::placeholder {
+    color: color-mix(in srgb, var(--ink) 62%, transparent);
+  }
+  /* Keep the browser's own fill color off the paper. */
+  .ink-field input:-webkit-autofill {
+    -webkit-text-fill-color: var(--ink);
+    box-shadow: 0 0 0 100px var(--sheet) inset;
+  }
+
+  /* A stroke of ink under the page you're on. It draws itself once. */
+  .ink-underline {
+    position: relative;
+  }
+  .ink-underline::after {
+    content: "";
+    position: absolute;
+    inset: auto -2px -5px;
+    height: 5px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 5' preserveAspectRatio='none'%3E%3Cpath d='M1 3.2C22 1.2 40 4 60 2.4S90 2 99 3' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+      center / 100% 100%;
+    animation: ink-draw 0.4s ease-out;
+  }
+  @keyframes ink-draw {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ink-underline::after {
+      animation: none;
+    }
+    .ink-field::after {
+      transition: none;
+    }
   }
 }
 

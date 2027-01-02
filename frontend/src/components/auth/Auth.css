@@ -179,46 +179,6 @@
   }
 }
 
-/* A field is a ruled line on the page; the ink runs along it when you're there. */
-.ink-field {
-  position: relative;
-  border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
-}
-.ink-field::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -2px;
-  height: 2.5px;
-  border-radius: 2px;
-  background: #15803d;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.35s ease-out;
-}
-.dark .ink-field::after {
-  background: #4ade80;
-}
-.ink-field:focus-within::after {
-  transform: scaleX(1);
-}
-.ink-field input {
-  width: 100%;
-  height: 2.75rem;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 1.0625rem; /* under 16px, iPhones zoom in */
-  outline: none;
-}
-.ink-field input::placeholder {
-  color: color-mix(in srgb, var(--ink) 62%, transparent);
-}
-/* Keep the browser's own fill color off the paper. */
-.ink-field input:-webkit-autofill {
-  -webkit-text-fill-color: var(--ink);
-  box-shadow: 0 0 0 100px var(--sheet) inset;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .leaving {
     display: none !important;

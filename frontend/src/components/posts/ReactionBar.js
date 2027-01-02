@@ -154,7 +154,8 @@ export default function ReactionBar({ post, size = "sm" }) {
         <span>{current ? current.label : "React"}</span>
       </button>
 
-      {total > 0 && (
+      {/* Your own reaction already shows in the button. */}
+      {total > (mine ? 1 : 0) && (
         <span className="inline-flex items-center gap-1 text-xs text-gray-500" title={top.map(([t, n]) => `${REACTION_BY_TYPE[t]?.label}: ${n}`).join(", ")}>
           <span className="flex -space-x-1">
             {top.map(([t]) => (

@@ -1,0 +1,85 @@
+/* An open book: you write on the left page, and the post appears on the right. */
+.post-book {
+  display: grid;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--sheet);
+}
+.post-page {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--sheet);
+}
+
+/* A scrollbar here would run down the fold of the book, so the page fades out
+   at the bottom instead when there is more to scroll to. */
+.writing-area,
+.lined-paper {
+  scrollbar-width: none;
+}
+.writing-area::-webkit-scrollbar,
+.lined-paper::-webkit-scrollbar {
+  display: none;
+}
+.writing-area {
+  mask-image: linear-gradient(to top, transparent, #000 1.5rem);
+}
+
+/* Lined paper. It grows with the words, or scrolls in browsers that can't. */
+.lined-paper {
+  --line: 2rem;
+  width: 100%;
+  min-height: calc(var(--line) * 5);
+  field-sizing: content;
+  resize: none;
+  border: 0;
+  background: repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line))
+    local;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: var(--line);
+  outline: none;
+}
+.lined-paper::placeholder {
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+}
+.lined-paper:focus {
+  --rule: color-mix(in srgb, #15803d 45%, transparent);
+}
+
+@media (min-width: 768px) {
+  .post-book {
+    height: min(48rem, 92dvh);
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+    border-radius: 12px;
+    background: #1b5635;
+    padding: 10px 12px;
+  }
+  .dark .post-book {
+    background: #123d25;
+  }
+  .post-page-left {
+    border-radius: 5px 0 0 5px;
+    background: linear-gradient(270deg, rgb(60 48 24 / 0.16), rgb(60 48 24 / 0.04) 1.5rem, transparent 4rem) var(--sheet);
+  }
+  .post-page-right {
+    border-radius: 0 5px 5px 0;
+    background: linear-gradient(90deg, rgb(60 48 24 / 0.16), rgb(60 48 24 / 0.04) 1.5rem, transparent 4rem) var(--sheet);
+    transform-origin: left;
+    animation: book-opens 0.55s ease-out;
+  }
+}
+@keyframes book-opens {
+  from {
+    transform: perspective(2400px) rotateY(-95deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-page-right {
+    animation: none;
+  }
+}

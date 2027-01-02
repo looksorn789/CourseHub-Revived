@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PlusCircle, Check, Loader2 } from "lucide-react";
+import { Plus, Check, Loader2 } from "lucide-react";
 import Button from "../ui/Button";
 import Label from "../ui/Label";
 import Input from "../ui/Input";
@@ -99,11 +99,14 @@ export function CreateChannelModal({ onCreated }) {
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <Button
         data-guide="channel-new"
-        className="w-full bg-green-600 hover:bg-green-700 text-white h-10 flex items-center justify-center transition-all duration-300 ease-in-out transform hover:scale-105"
+        variant="ghost"
+        size="icon"
+        aria-label="Create a channel"
+        title="Create a channel"
+        className="h-10 w-10 shrink-0 text-green-800 hover:bg-[color:var(--hover)] hover:text-green-800"
         onClick={() => setIsOpen(true)}
       >
-        <PlusCircle className="mr-2 h-4 w-4" />
-        <span className="text-sm font-medium">Create Channel</span>
+        <Plus className="h-5 w-5" />
       </Button>
       <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto sm:max-w-[500px] bg-white pb-0">
         {/* Wider phones scale the form up so it keeps the proportions it has on a 393px one. */}

@@ -16,17 +16,17 @@ export function MainLayout({
   maxWidth = "3xl"
 }) {
   return (
-    <div>
+    <div className="min-h-dvh bg-[color:var(--desk)]">
       <Header />
-      <div className="flex">
+      <div className="mx-auto flex max-w-[90rem]">
         {/* Left Sidebar */}
-        <aside className="hidden lg:block w-64 shrink-0 sticky top-[4.6rem] h-[calc(100vh-4.6rem)] overflow-y-auto border-r border-gray-200">
+        <aside className="hidden lg:block w-64 shrink-0 sticky top-[4.6rem] h-[calc(100vh-4.6rem)] overflow-y-auto">
           <Sidebar />
         </aside>
         {/* Center */}
         <main className="flex-1 min-w-0 min-h-[calc(100dvh-4.6rem)] pb-24 sm:pb-0">
           <div className="flex justify-center">
-            <div className={`w-full ${maxWidth === "7xl" ? "max-w-7xl" : "max-w-3xl"}`}>
+            <div className={`w-full ${maxWidth === "7xl" ? "max-w-7xl" : "max-w-[44rem]"}`}>
               {children}
             </div>
           </div>

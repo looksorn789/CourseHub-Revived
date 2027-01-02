@@ -87,12 +87,12 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
 
   const itemClass = (active) =>
     cn(
-      "w-full justify-start",
-      active ? "bg-green-100 text-green-800" : "text-gray-700 hover:bg-gray-100",
+      "w-full justify-start hover:bg-[color:var(--hover)]",
+      active ? "font-semibold text-green-800 hover:text-green-800" : "text-gray-700",
     );
 
   return (
-    <div className={cn("flex h-full flex-col bg-white", className)}>
+    <div className={cn("flex h-full flex-col", className)}>
       <nav className="flex-1 overflow-y-auto px-4 py-6">
         <ul className="space-y-1">
           {items.map((item) => (
@@ -103,8 +103,8 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
                 className={itemClass(location.pathname === item.path)}
                 onClick={() => go(item.path)}
               >
-                <item.icon className="mr-2 h-4 w-4" />
-                {item.name}
+                <item.icon className="mr-3 h-[18px] w-[18px]" strokeWidth={1.75} />
+                <span className={location.pathname === item.path ? "ink-underline" : ""}>{item.name}</span>
                 {item.path === "/friends" && <PendingRequestsBadge count={pendingRequests} className="ml-auto" />}
               </Button>
             </li>
@@ -145,25 +145,24 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
         {/* My Channels */}
         <Separator className="my-4" />
         <Collapsible open={isChannelsOpen} onOpenChange={setIsChannelsOpen}>
-          <CollapsibleTrigger asChild>
-            <Button
-              variant="ghost"
-              className="h-10 w-full justify-between px-4 font-medium text-gray-700 hover:bg-gray-100"
-            >
-              <span className="text-sm">My Channels</span>
-              <ChevronDown
-                className={cn(
-                  "h-5 w-5 text-gray-500 transition-transform duration-300",
-                  isChannelsOpen && "rotate-180",
-                )}
-              />
-            </Button>
-          </CollapsibleTrigger>
+          <div className="flex items-center gap-1">
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                className="h-10 min-w-0 flex-1 justify-between px-4 font-medium text-gray-700 hover:bg-[color:var(--hover)]"
+              >
+                <span className="text-sm">My Channels</span>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 text-gray-500 transition-transform duration-300",
+                    isChannelsOpen && "rotate-180",
+                  )}
+                />
+              </Button>
+            </CollapsibleTrigger>
+            <CreateChannelModal onCreated={() => onNavigate?.()} />
+          </div>
           <CollapsibleContent>
-            <div className="px-2 py-2">
-              <CreateChannelModal onCreated={() => onNavigate?.()} />
-            </div>
-
             {isLoadingChannels ? (
               <div className="flex justify-center py-3">
                 <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
@@ -204,7 +203,9 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
                             {channel.name?.[0]?.toUpperCase() || "#"}
                           </span>
                         )}
-                        <span className="truncate text-sm">{channel.name}</span>
+                        <span className={cn("truncate text-sm", location.pathname === path && "underline decoration-2 underline-offset-4")}>
+                          {channel.name}
+                        </span>
                       </Button>
                     </li>
                   );
@@ -226,8 +227,8 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
               className={itemClass(location.pathname === "/settings")}
               onClick={() => go("/settings")}
             >
-              <Settings className="mr-2 h-4 w-4" />
-              Settings
+              <Settings className="mr-3 h-[18px] w-[18px]" strokeWidth={1.75} />
+              <span className={location.pathname === "/settings" ? "ink-underline" : ""}>Settings</span>
             </Button>
           </li>
           <li>
@@ -237,8 +238,8 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
               className={itemClass(location.pathname === "/help")}
               onClick={() => go("/help")}
             >
-              <HelpCircle className="mr-2 h-4 w-4" />
-              Help Center
+              <HelpCircle className="mr-3 h-[18px] w-[18px]" strokeWidth={1.75} />
+              <span className={location.pathname === "/help" ? "ink-underline" : ""}>Help Center</span>
             </Button>
           </li>
         </ul>

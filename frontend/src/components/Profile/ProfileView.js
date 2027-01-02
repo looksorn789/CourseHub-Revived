@@ -190,6 +190,7 @@ export default function ProfileView() {
                 cacheKey={`user:${userId}`}
                 loadPage={loadPosts}
                 onTotal={setPostCount}
+                sheet={false}
                 empty={
                   <p className="py-8 text-center text-sm text-gray-500">
                     {isSelf ? "You haven't posted yet." : `${p.first_name || userData.username} hasn't posted yet.`}

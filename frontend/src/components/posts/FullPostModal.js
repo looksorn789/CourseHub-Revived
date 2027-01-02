@@ -353,7 +353,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                 )}
 
                 <div className="prose prose-lg prose-green">
-                  <p className="text-gray-700 leading-relaxed">
+                  <p className="whitespace-pre-line text-gray-700 leading-relaxed">
                     {post.content}
                   </p>
                 </div>

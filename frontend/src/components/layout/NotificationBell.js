@@ -92,7 +92,7 @@ export default function NotificationBell() {
           size="icon"
           aria-label={total ? `Notifications, ${total} new` : "Notifications"}
           data-guide="notifications-open"
-          className={`relative h-10 w-10 p-2 text-green-600 transition-colors duration-200 hover:bg-green-100 ${open ? "bg-green-100" : ""}`}
+          className={`relative h-10 w-10 p-2 text-gray-700 transition-colors hover:bg-[color:var(--hover)] hover:text-green-800 ${open ? "bg-[color:var(--hover)] text-green-800" : ""}`}
         >
           {muted ? <BellOff className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
           {!muted && total > 0 && (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Check, FileText, Loader2, Paperclip, Search, Send, SquarePen, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Check, FileText, Loader2, Maximize2, Paperclip, Search, Send, SquarePen, X } from "lucide-react";
 import ChatService, { getChatSocket } from "../../services/chatService";
 import SearchService from "../../services/searchService";
 import { getFriends } from "../../services/friendsService";
@@ -661,6 +661,15 @@ function Inbox({ conversations, onSelect, onNew, onClose }) {
           >
             <SquarePen className="h-5 w-5 sm:h-4 sm:w-4" />
           </button>
+          <Link
+            to="/messages"
+            onClick={onClose}
+            aria-label="Open the full Messages page"
+            title="Open the full Messages page"
+            className="hidden rounded-full p-2 hover:bg-gray-100 sm:block"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </Link>
           {/* Phones leave with the bottom bar instead. */}
           <button type="button" onClick={onClose} aria-label="Close messages" className="hidden rounded-full p-2 hover:bg-gray-100 sm:block">
             <X className="h-5 w-5" />
@@ -749,7 +758,7 @@ export default function ChatPanel() {
       role="dialog"
       aria-label="Messages"
       // On phones the list sits under BottomNav (z-40); a conversation covers it.
-      className={`fixed inset-0 flex flex-col bg-white ${view.name === "list" ? "z-30 pb-24 sm:pb-0" : "z-50"} sm:z-50 sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[680px] sm:max-h-[calc(100dvh-8rem)] sm:w-[460px] sm:rounded-2xl sm:overflow-hidden sm:border sm:border-gray-200 sm:shadow-2xl`}
+      className={`fixed inset-0 flex flex-col bg-white ${view.name === "list" ? "z-30 pb-24 sm:pb-0" : "z-50"} sm:z-50 sm:inset-auto sm:right-6 sm:top-20 sm:h-[680px] sm:max-h-[calc(100dvh-6.5rem)] sm:w-[460px] sm:rounded-2xl sm:overflow-hidden sm:border sm:border-gray-200 sm:shadow-2xl`}
     >
       {view.name === "thread" ? (
         <Thread

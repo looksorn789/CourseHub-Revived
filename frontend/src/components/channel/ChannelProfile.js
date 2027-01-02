@@ -19,6 +19,7 @@ import { ChannelImageHoverEdit, DEFAULT_CHANNEL_BANNER, DEFAULT_CHANNEL_ICON } f
 import { forumService } from '../../services/forumService';
 import PostService from '../../services/postService';
 import BookLoader from '../ui/BookLoader';
+import { createPost } from '../../utils/createPost';
 import { getUserProfile } from '../../services/profileService';
 import { generateAvatarSvg } from '../../utils/avatarUtils';
 
@@ -255,25 +256,10 @@ export function ChannelProfile() {
   const handleCreatePost = async (postData) => {
     if (!channelData?._id) return;
 
-    try {
-      const response = await PostService.createPost(channelData._id, postData);
-      
-      if (response.data.success === false) {
-        throw new Error(response.data.details || 'Failed to create post');
-      }
-      const created = response.data.data;
-      const createdId = created._id || created.id;
-      const { images, errors } = await applyPostImageChanges(createdId, postData.imageChanges);
-      if (images) created.images = images;
-      errors.forEach((msg) => toast.error(`Photo upload failed: ${msg}`));
-
-      const transformedPost = await transformPost(created, channelData.name, channelData.slug);
-      setChannelPosts(prevPosts => [transformedPost, ...prevPosts]);
-      invalidateCached('posts:', 'channelposts:');
-      setIsPostModalOpen(false);
-    } catch (err) {
-      throw new Error(err.response?.data?.details || err.message || 'Failed to create post');
-    }
+    const { post, photoErrors } = await createPost(channelData, postData);
+    photoErrors.forEach((msg) => toast.error(`Photo upload failed: ${msg}`));
+    setChannelPosts(prevPosts => [post, ...prevPosts]);
+    setIsPostModalOpen(false);
   };
 
   const handleEditPost = async (postId, updatedData) => {
@@ -563,20 +549,22 @@ export function ChannelProfile() {
               <p className="mt-1 text-sm text-gray-500">Start the conversation with the Post button above.</p>
             </div>
           )}
-          <AnimatePresence>
-            {channelPosts.map((post) => (
-              <Post 
-                key={post.id} 
-                post={post} 
-                onClick={() => setSelectedPost(post)}
-                showChannelHash={false}
-                onEdit={handleEditPost}
-                onDelete={handleDeletePost}
-                onAuthorBlocked={(authorId) => setChannelPosts((prev) => prev.filter((p) => p.author.id !== authorId))}
-                currentUserId={currentUserId}
-              />
-            ))}
-          </AnimatePresence>
+          <div className={channelPosts.length ? "sheet" : ""}>
+            <AnimatePresence>
+              {channelPosts.map((post) => (
+                <Post 
+                  key={post.id} 
+                  post={post} 
+                  onClick={() => setSelectedPost(post)}
+                  showChannel={false}
+                  onEdit={handleEditPost}
+                  onDelete={handleDeletePost}
+                  onAuthorBlocked={(authorId) => setChannelPosts((prev) => prev.filter((p) => p.author.id !== authorId))}
+                  currentUserId={currentUserId}
+                />
+              ))}
+            </AnimatePresence>
+          </div>
 
           {hasMore && (
             <div className="text-center mt-4">
@@ -608,6 +596,7 @@ export function ChannelProfile() {
         isOpen={isPostModalOpen}
         onClose={() => setIsPostModalOpen(false)}
         onSubmit={handleCreatePost}
+        channel={channelData}
       />
 
       <motion.div 

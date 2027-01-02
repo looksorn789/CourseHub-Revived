@@ -49,7 +49,7 @@
       },
       {
         "q": "How do I create a channel?",
-        "a": "Press Create Channel in the sidebar, add a name, description and category, and optionally an icon and banner. You become the channel's owner."
+        "a": "Press the + next to My Channels in the sidebar, add a name, description and category, and optionally an icon and banner. You become the channel's owner."
       },
       {
         "q": "Who can edit a channel?",
@@ -74,7 +74,7 @@
     "items": [
       {
         "q": "How do I write a post?",
-        "a": "Open a channel and press Post. Pick Question or Discussion, add a title and your text, and optionally up to 4 photos and some tags."
+        "a": "Press the writing line at the top of Home and choose a channel, or open a channel and press Post. Every post belongs to a channel, so join one first. Pick Question or Discussion, add a title and your text, and optionally up to 4 photos and some tags. A preview shows how it will look. If you close it early, your words are kept until you sign out or close the tab."
       },
       {
         "q": "Can I edit or delete my post?",
@@ -103,7 +103,7 @@
       },
       {
         "q": "How do I message someone?",
-        "a": "Use the chat bubble at the bottom right for quick chats, or the message icon at the top for the full Messages page. You can also press Message on someone's profile. Pick two or more people to start a group chat."
+        "a": "Press the message icon at the top for quick chats (the Messages tab on phones). The arrows in that panel open the full Messages page. You can also press Message on someone's profile. Pick two or more people to start a group chat."
       },
       {
         "q": "Who can read my messages?",
