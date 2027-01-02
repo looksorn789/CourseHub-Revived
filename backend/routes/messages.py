@@ -36,6 +36,14 @@ def _blocked():
     return jsonify({"success": False, "error": "You can't send messages in this chat"}), 403
 
 
+def _is_alone(conv, user_id):
+    """In a one-to-one chat whose other person deleted their account."""
+    others = [p for p in conv["participants"] if str(p) != user_id]
+    return conv.get("type") == "direct" and not current_app.db["users"].find_one(
+        {"_id": {"$in": others}, "deleted": {"$ne": True}}, {"_id": 1}
+    )
+
+
 def _membership(conversation_id):
     """(user_id, chat, conversation) or None if the caller isn't a participant."""
     user_id = _me()
@@ -195,6 +203,8 @@ def send_message(conversation_id):
         user_id, chat, conv = membership
         if is_chat_blocked(current_app.db, conv, user_id):
             return _blocked()
+        if _is_alone(conv, user_id):
+            return jsonify({"success": False, "error": "This account no longer exists"}), 403
         data = request.get_json(silent=True) or {}
         content = str(data.get("content") or "").strip()
         shared_post = None
@@ -243,6 +253,8 @@ def upload_attachment(conversation_id):
         user_id, chat, conv = membership
         if is_chat_blocked(current_app.db, conv, user_id):
             return _blocked()
+        if _is_alone(conv, user_id):
+            return jsonify({"success": False, "error": "This account no longer exists"}), 403
         remove_attachments(chat.take_abandoned_uploads(user_id))
         attachment, error = store_attachment(
             str(conv["_id"]),

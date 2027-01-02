@@ -387,6 +387,7 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
   const typingNames = Object.values(typing).filter(Boolean);
   const isGroup = conversation.type === "group";
   const person = isGroup ? null : others(conversation, me)[0];
+  const isGone = Boolean(person?.deleted);
   const typingLabel = typingNames.length
     ? `${typingNames.join(", ")} ${typingNames.length === 1 ? "is" : "are"} typing…`
     : "";
@@ -438,7 +439,7 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
           <span className="min-w-0">
             <span className="block truncate font-semibold leading-tight text-gray-900">{titleOf(conversation, me)}</span>
             <span className={`block truncate text-xs ${typingLabel ? "text-green-700" : "text-gray-600"}`}>
-              {typingLabel || (isGroup ? `${conversation.members?.length} people` : person && `@${person.username}`)}
+              {typingLabel || (isGroup ? `${conversation.members?.length} people` : isGone ? "This account no longer exists" : person && `@${person.username}`)}
             </span>
           </span>
         </button>
@@ -460,7 +461,7 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
               {loadFailed && (
                 <p role="alert" className="py-8 text-center text-sm text-gray-700">Couldn't load the newest messages. Check your connection and open this chat again.</p>
               )}
-              {!messages.length && !loadFailed && (
+              {!messages.length && !loadFailed && !isGone && (
                 <div className="flex flex-col items-center px-4 py-12 text-center">
                   <ConversationAvatar conversation={conversation} me={me} size="h-20 w-20" />
                   <p className="mt-4 font-display text-xl font-semibold text-gray-900">{titleOf(conversation, me)}</p>
@@ -497,93 +498,101 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
       </div>
 
       {error && <p role="alert" className="px-4 py-2 text-sm text-red-600">{error}</p>}
-      <AttachmentTray items={files} onRemove={removeFile} disabled={sending} />
-      {attachedPost && (
-        <div className="flex items-center gap-2 border-t border-[color:var(--rule)] px-3 py-2">
-          {attachedPost.images?.[0] ? (
-            <img src={attachedPost.images[0]} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
-          ) : (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-green-100 text-green-800">
-              <FileText className="h-5 w-5" />
-            </span>
+      {isGone ? (
+        <p className="border-t border-[color:var(--rule)] px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 text-center text-sm text-gray-600">
+          You can read this chat, but not reply.
+        </p>
+      ) : (
+        <>
+          <AttachmentTray items={files} onRemove={removeFile} disabled={sending} />
+          {attachedPost && (
+            <div className="flex items-center gap-2 border-t border-[color:var(--rule)] px-3 py-2">
+              {attachedPost.images?.[0] ? (
+                <img src={attachedPost.images[0]} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+              ) : (
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-green-100 text-green-800">
+                  <FileText className="h-5 w-5" />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-gray-900">{attachedPost.title}</span>
+                <span className="block truncate text-xs text-gray-600">Post attached · {attachedPost.author?.channel}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setAttachedPost(null)}
+                aria-label="Remove attached post"
+                className="rounded-full p-2 text-gray-500 hover:text-gray-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           )}
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-gray-900">{attachedPost.title}</span>
-            <span className="block truncate text-xs text-gray-600">Post attached · {attachedPost.author?.channel}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setAttachedPost(null)}
-            aria-label="Remove attached post"
-            className="rounded-full p-2 text-gray-500 hover:text-gray-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-      <form
-        className="border-t border-[color:var(--rule)] px-3 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] pt-2.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        <div className="mx-auto flex max-w-3xl items-end gap-2">
-          <button
-            type="button"
-            disabled={sending || preparing || files.length >= MAX_ATTACHMENTS}
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Add photos or files"
-            title="Add photos or files"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-green-800 transition-colors hover:bg-[color:var(--hover)] disabled:opacity-40"
-          >
-            {preparing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={ACCEPT}
-            className="hidden"
-            aria-label="Choose photos or files"
-            onChange={(e) => {
-              // Copy first: clearing the input empties its live file list.
-              const picked = Array.from(e.target.files || []);
-              e.target.value = "";
-              addFiles(picked);
-            }}
-          />
-          <textarea
-            ref={inputRef}
-            value={text}
-            onChange={onChange}
-            onPaste={(e) => {
-              if (!e.clipboardData.files.length || e.clipboardData.getData("text/plain")) return;
+          <form
+            className="border-t border-[color:var(--rule)] px-3 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] pt-2.5"
+            onSubmit={(e) => {
               e.preventDefault();
-              addFiles(e.clipboardData.files);
+              send();
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            rows={1}
-            maxLength={2000}
-            placeholder="Write a message…"
-            aria-label="Message"
-            className="min-h-[44px] min-w-0 flex-1 resize-none rounded-xl border border-[color:var(--rule-strong)] bg-transparent px-4 py-[0.6875rem] text-[0.9375rem] leading-5 text-gray-900 placeholder:text-gray-500 focus:border-green-700 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!canSend}
-            aria-label="Send"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-700 text-snow transition-colors hover:bg-green-800 disabled:bg-transparent disabled:text-gray-500"
           >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </button>
-        </div>
-      </form>
+            <div className="mx-auto flex max-w-3xl items-end gap-2">
+              <button
+                type="button"
+                disabled={sending || preparing || files.length >= MAX_ATTACHMENTS}
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Add photos or files"
+                title="Add photos or files"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-green-800 transition-colors hover:bg-[color:var(--hover)] disabled:opacity-40"
+              >
+                {preparing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                className="hidden"
+                aria-label="Choose photos or files"
+                onChange={(e) => {
+                  // Copy first: clearing the input empties its live file list.
+                  const picked = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  addFiles(picked);
+                }}
+              />
+              <textarea
+                ref={inputRef}
+                value={text}
+                onChange={onChange}
+                onPaste={(e) => {
+                  if (!e.clipboardData.files.length || e.clipboardData.getData("text/plain")) return;
+                  e.preventDefault();
+                  addFiles(e.clipboardData.files);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+                rows={1}
+                maxLength={2000}
+                placeholder="Write a message…"
+                aria-label="Message"
+                className="min-h-[44px] min-w-0 flex-1 resize-none rounded-xl border border-[color:var(--rule-strong)] bg-transparent px-4 py-[0.6875rem] text-[0.9375rem] leading-5 text-gray-900 placeholder:text-gray-500 focus:border-green-700 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!canSend}
+                aria-label="Send"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-700 text-snow transition-colors hover:bg-green-800 disabled:bg-transparent disabled:text-gray-500"
+              >
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
     </div>
   );
 }

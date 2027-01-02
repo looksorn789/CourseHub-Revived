@@ -447,6 +447,20 @@ class Forum:
                 "status": "active",
             }
 
+            # The owner deleted their account and nobody else was in the
+            # channel: the first person to join looks after it from now on.
+            adopted = self.collection.update_one(
+                {"_id": ObjectId(forum_id), "creator_id": None, "members": []},
+                {"$set": {
+                    "creator_id": user_id,
+                    "members": [{**member_data, "role": ForumRole.ADMIN.value}],
+                    "member_count": 1,
+                    "updated_at": datetime.utcnow(),
+                }},
+            )
+            if adopted.modified_count:
+                return True, None
+
             result = self.collection.update_one(
                 {"_id": ObjectId(forum_id)},
                 {

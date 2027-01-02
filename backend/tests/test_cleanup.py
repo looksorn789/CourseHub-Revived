@@ -44,7 +44,7 @@ def add_channel(db, users, name, **fields):
     db.post_reactions.insert_one({"post_id": post, "user_id": ann, "type": "heart"})
     db.saved_posts.insert_one({"post_id": post, "user_id": ann})
     db.users.update_one({"_id": bob}, {"$push": {"pinned_forums": forum}})
-    chat = db.conversations.insert_one({"participants": [ann, bob], "type": "direct"}).inserted_id
+    chat = db.conversations.insert_one({"participants": [ann, bob], "type": "direct", "direct_key": name}).inserted_id
     message = db.messages.insert_one({
         "conversation_id": chat, "sender_id": ann, "content": "", "created_at": NOW,
         "shared_post": {"post_id": post, "title": f"{name} post", "forum": {"name": name, "slug": name}},

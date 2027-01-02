@@ -11,10 +11,10 @@ const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2000, m, 1).toLocal
 const YEARS = Array.from({ length: GRAD_TO_YEAR - GRAD_FROM_YEAR + 1 }, (_, i) => GRAD_TO_YEAR - i);
 
 // The server's rules (models/user.py), checked before sending.
-const isName = (name) => /^[a-zA-Z\s\-']{2,50}$/.test(name.trim());
+const isName = (name) => /^(?=.*\p{L})[\p{L}\p{M} \-'’.]{1,50}$/u.test(name.trim()); // any language
 const PROBLEMS = {
-  firstName: (v) => !isName(v) && "Enter your first name, using 2 to 50 letters.",
-  lastName: (v) => !isName(v) && "Enter your last name, using 2 to 50 letters.",
+  firstName: (v) => !isName(v) && "Enter your first name, using up to 50 letters.",
+  lastName: (v) => !isName(v) && "Enter your last name, using up to 50 letters.",
   school: (v) => v.trim().length < 2 && "Enter your school.",
   major: (v) => v.trim().length < 2 && "Enter your major. Undecided is fine too.",
   gpa: (v) => v.trim() && !(Number(v) >= 0 && Number(v) <= 4) && "A GPA is a number from 0 to 4.",

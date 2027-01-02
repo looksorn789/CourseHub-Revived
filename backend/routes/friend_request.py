@@ -26,6 +26,10 @@ def send_request():
         if receiver_id in map(str, blocked_ids(current_app.db, sender_id)):
             return jsonify({"error": "You can't add this person"}), 400
 
+        receiver = {"_id": ObjectId(receiver_id)} if ObjectId.is_valid(receiver_id) else None
+        if not receiver or not current_app.db["users"].find_one({**receiver, "deleted": {"$ne": True}}, {"_id": 1}):
+            return jsonify({"error": "This account no longer exists"}), 400
+
         friend_request = FriendRequest(current_app.db, current_app.supabase)
         _, error, request_id = friend_request.create_request(sender_id, receiver_id)
 

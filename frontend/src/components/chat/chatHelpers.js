@@ -11,6 +11,10 @@ export const myId = () => {
 };
 export const nameOf = (u) =>
   `${u?.profile?.first_name || ""} ${u?.profile?.last_name || ""}`.trim() || u?.username || "Someone";
+/** Writers who are no longer in the group; the server (utils/account_deletion.py) does the same. */
+export const DELETED_USER = {
+  profile: { first_name: "Deleted", last_name: "user", avatar_config: { style: "initials", seed: "Deleted User" } },
+};
 export const others = (conv, me) => (conv?.members || []).filter((m) => m._id !== me);
 export const titleOf = (conv, me) =>
   conv?.type === "group" && conv.name ? conv.name : others(conv, me).map(nameOf).join(", ") || "Just you";
