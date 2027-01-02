@@ -151,8 +151,14 @@ html {
   .ink-field:focus-within::after {
     transform: scaleX(1);
   }
-  .ink-field input {
+  .ink-field :is(input, select) {
     height: 2.75rem;
+  }
+  .ink-field select {
+    cursor: pointer;
+  }
+  .ink-field option {
+    background: var(--sheet);
   }
   .ink-field textarea {
     display: block;
@@ -160,7 +166,7 @@ html {
     line-height: 1.6;
     resize: none;
   }
-  .ink-field :is(input, textarea) {
+  .ink-field :is(input, select, textarea) {
     width: 100%;
     border: 0;
     background: transparent;

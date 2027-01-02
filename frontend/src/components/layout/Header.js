@@ -89,6 +89,8 @@ function Header() {
     };
 
     fetchUserData();
+    window.addEventListener("profile-saved", fetchUserData); // you edited it on your profile
+    return () => window.removeEventListener("profile-saved", fetchUserData);
   }, [navigate]);
 
   const handleSignOut = async () => {

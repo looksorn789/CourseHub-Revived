@@ -12,7 +12,7 @@
       },
       {
         "q": "How do I set up or edit my profile?",
-        "a": "Right after signing up you'll walk through a short profile setup. Later, open Settings (or Edit on your own profile) to change your name, bio, school, major, graduation date, interests and avatar."
+        "a": "Right after signing up you'll walk through a short profile setup. Later, open your profile and press Edit profile to change your name, bio, school, major, graduation date, interests and avatar."
       },
       {
         "q": "I forgot my password.",
@@ -20,7 +20,7 @@
       },
       {
         "q": "How do I change my password while signed in?",
-        "a": "Open Settings and press Reset Password. We email you a link; open it to choose a new password."
+        "a": "Open Settings and press Reset password. We email you a link; open it to choose a new password."
       },
       {
         "q": "What can CourseAi do?",
@@ -141,7 +141,7 @@
       },
       {
         "q": "How do I block someone?",
-        "a": "Open the ••• menu on one of their posts and choose Block User, or press Block on their profile. You won't see each other's posts, comments or profiles, you can't message each other, and you're no longer friends. You both stay in group chats you share. They aren't told."
+        "a": "Open the ••• menu on one of their posts and choose Block User, or open the ••• menu on their profile and choose Block. You won't see each other's posts, comments or profiles, you can't message each other, and you're no longer friends. You both stay in group chats you share. They aren't told."
       },
       {
         "q": "How do I unblock someone?",
@@ -149,7 +149,7 @@
       },
       {
         "q": "How do I delete my account?",
-        "a": "Go to Settings and choose Delete Account. This can't be undone."
+        "a": "Go to Settings and choose Delete account. This can't be undone."
       },
       {
         "q": "Is CourseHub free?",

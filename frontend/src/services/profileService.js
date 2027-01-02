@@ -53,28 +53,13 @@ export const getUserByUsername = async (username) => {
     console.error("Error fetching user profile:", error);
     return { 
       data: null, 
-      error: error.response?.data?.error || 'Error fetching user profile' 
+      error: error.message || 'Error fetching user profile',
+      missing: error.status === 404,
     };
   }
 };
 
-export const saveUserProfile = async (profileData, email, username) => {
-  try {
-    const response = await api.put("/api/profile/user", {
-      profile: profileData,
-      email,
-      username,
-    });
-    return { success: true, data: response.data, error: null };
-  } catch (error) {
-    console.error("Error saving user profile:", error);
-    return {
-      success: false,
-      error: error.response?.data?.error || error.message,
-    };
-  }
-};
-
+// Only the fields to change, named as at sign-up (firstName, selectedTopics, ...).
 export const editUserProfile = async (profileData) => {
   try {
     const response = await api.patch("/api/profile/user", { profile: profileData });

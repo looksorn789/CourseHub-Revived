@@ -1,72 +1,59 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Award, BadgeCheck, Calendar as CalendarIcon, GraduationCap, MessageSquare, Pencil, School, Sparkles, UserX, Users } from "lucide-react";
-import { getUserByUsername } from "../../services/profileService";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Loader2, MessageSquare, MoreHorizontal, Pencil, UserX } from "lucide-react";
+import { toast } from "react-toastify";
+import { getUserByUsername, getUserProfile } from "../../services/profileService";
 import { getFriendshipStatus } from "../../services/friendsService";
 import PostService from "../../services/postService";
 import { avatarDataUrl } from "../../utils/avatarUtils";
+import { invalidateCached } from "../../utils/queryCache";
 import { openChatWith } from "../../services/chatService";
 import PostStream, { PER_PAGE } from "../posts/PostStream";
 import BlockUserDialog from "../ui/BlockUserDialog";
-import FriendButton from "./FriendButton";
 import BookLoader from "../ui/BookLoader";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/DropdownMenu";
+import FriendButton, { OUTLINE } from "./FriendButton";
+import ProfileEditor from "./ProfileEditor";
 
-function Pill({ icon: Icon, children }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-800">
-      <Icon className="h-3.5 w-3.5" />
-      {children}
-    </span>
-  );
-}
-
-function SideCard({ title, children }) {
-  return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-      <h2 className="mb-3 font-semibold text-gray-900">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Chips({ items, icon: Icon }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {items.map((item) => (
-        <span
-          key={item}
-          className="inline-flex items-center gap-1 rounded-md bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-800"
-        >
-          {Icon && <Icon className="h-3.5 w-3.5" />}
-          {item}
-        </span>
-      ))}
-    </div>
-  );
-}
-
+const DETAILS = [
+  ["interests", "Interests"],
+  ["clubs", "Clubs"],
+  ["awards", "Awards"],
+  ["certifications", "Certifications"],
+];
 const asList = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
 
-/** /profile/:username - anyone's profile, including your own. */
+/** "Biology at Berea College · Class of 2027", with whatever parts there are. */
+function studies({ school, major, graduation_date: graduation }) {
+  const year = graduation && new Date(graduation).getFullYear();
+  return [major && school ? `${major} at ${school}` : major || school, year && `Class of ${year}`].filter(Boolean).join(" · ");
+}
+
+/** /profile/:username - anyone's profile. Your own can be edited right here. */
 export default function ProfileView() {
   const { username } = useParams();
   const navigate = useNavigate();
   const [blockOpen, setBlockOpen] = useState(false);
   const [userData, setUserData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [isMissing, setIsMissing] = useState(false); // as opposed to a failed request
   const [friendship, setFriendship] = useState(null); // { status, request_id, friend_count }
   const [postCount, setPostCount] = useState(null);
+  const [editing, setEditing] = useState(null); // { profile, focusOn } while you edit
+  const [opening, setOpening] = useState(false);
+  const editButton = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    setError(null);
+    setUserData(null);
     setFriendship(null);
-    getUserByUsername(username).then(({ data, error: err }) => {
+    setPostCount(null);
+    setEditing(null);
+    getUserByUsername(username).then(({ data, missing }) => {
       if (cancelled) return;
-      if (data) setUserData(data);
-      else setError(err || "User not found");
+      setUserData(data);
+      setIsMissing(Boolean(missing));
       setIsLoading(false);
     });
     return () => {
@@ -89,161 +76,138 @@ export default function ProfileView() {
     [userId],
   );
 
+  // Your own copy has what others never see, such as your GPA.
+  const edit = async (focusOn) => {
+    setOpening(true);
+    const { data, error } = await getUserProfile();
+    setOpening(false);
+    if (error) toast.error("Couldn't open your profile for editing. Please try again.");
+    else if (data.username === userData.username) setEditing({ profile: data.profile || {}, focusOn });
+  };
+  const handleSaved = (changes) => {
+    setUserData((prev) => ({ ...prev, profile: { ...prev.profile, ...changes } }));
+    invalidateCached("profile:", "posts:");
+    window.dispatchEvent(new Event("profile-saved")); // the header shows you too
+  };
+  const closeEditor = () => {
+    setEditing(null);
+    window.scrollTo(0, 0);
+    setTimeout(() => editButton.current?.focus({ preventScroll: true }));
+  };
+
   if (isLoading) return <BookLoader className="min-h-[60vh]" />;
-  if (error || !userData) {
+  if (!userData) {
     return (
       <div className="px-4 py-24 text-center">
-        <p className="text-lg font-semibold text-gray-800">This profile doesn't exist</p>
-        <p className="mt-1 text-sm text-gray-500">@{username} may have changed their username.</p>
+        <h1 className="font-display text-xl font-semibold text-gray-900">{isMissing ? "This profile isn't available" : "Couldn't load this profile"}</h1>
+        <p className="mt-2 text-sm text-gray-600">
+          {isMissing ? `@${username} may have changed their username.` : "Check your connection and refresh the page."}
+        </p>
       </div>
+    );
+  }
+
+  if (editing) {
+    return (
+      <ProfileEditor username={userData.username} profile={editing.profile} focusOn={editing.focusOn} onSaved={handleSaved} onClose={closeEditor} />
     );
   }
 
   const p = userData.profile || {};
   const name = `${p.first_name || ""} ${p.last_name || ""}`.trim() || userData.username;
+  const shortName = p.first_name || userData.username;
   const isSelf = friendship?.status === "self";
-  const gradYear = p.graduation_date ? new Date(p.graduation_date).getFullYear() : null;
-  const interests = asList(p.interests);
-  const awards = asList(p.awards);
-  const clubs = asList(p.clubs);
-  const certifications = asList(p.certifications);
+  const friends = friendship?.friend_count; // null: this person hides it
+  const details = DETAILS.map(([field, label]) => [label, asList(p[field])]).filter(([, items]) => items.length);
 
   return (
-    <div className="px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-6xl space-y-6">
-        {/* Header */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <div className="flex flex-col items-center gap-6 text-center md:flex-row md:items-start md:text-left">
-            <img
-              src={avatarDataUrl(p.avatar_config, userData.username)}
-              alt={name}
-              className="h-28 w-28 shrink-0 rounded-full border-4 border-green-500 bg-white sm:h-32 sm:w-32"
-            />
-            <div className="w-full min-w-0 flex-1">
-              <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{name}</h1>
-              <p className="text-gray-500">@{userData.username}</p>
-              <div className="mt-3 flex flex-wrap justify-center gap-2 md:justify-start">
-                {p.school && <Pill icon={School}>{p.school}</Pill>}
-                {p.major && <Pill icon={GraduationCap}>{p.major}</Pill>}
-                {gradYear && <Pill icon={CalendarIcon}>Class of {gradYear}</Pill>}
-              </div>
-              {p.bio && <p className="mt-4 whitespace-pre-line text-gray-700">{p.bio}</p>}
-              <div className="mt-5 flex flex-wrap justify-center gap-2 md:justify-start">
-                {friendship === null ? (
-                  <span className="h-9 w-32 animate-pulse rounded-md bg-gray-100" />
-                ) : isSelf ? (
-                  <Link
-                    to="/settings"
-                    className="inline-flex items-center rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
-                  >
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Edit
-                  </Link>
-                ) : (
-                  <>
-                    <FriendButton
-                      userId={userData._id}
-                      name={p.first_name || userData.username}
-                      status={friendship.status}
-                      requestId={friendship.request_id}
-                      onChanged={loadFriendship}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => openChatWith(userData._id)}
-                      className="inline-flex items-center rounded-md border border-green-600 px-4 py-2 text-sm font-semibold text-green-700 hover:bg-green-50"
-                    >
-                      <MessageSquare className="mr-2 h-4 w-4" />
-                      Message
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBlockOpen(true)}
-                      className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:border-red-200 hover:text-red-700"
-                    >
-                      <UserX className="mr-2 h-4 w-4" />
-                      Block
-                    </button>
-                    <BlockUserDialog
-                      userId={userData._id}
-                      name={name}
-                      open={blockOpen}
-                      onOpenChange={setBlockOpen}
-                      onBlocked={() => navigate("/home")}
-                    />
-                  </>
-                )}
-              </div>
-            </div>
+    <>
+      <header className="px-4 pt-8 sm:pt-10">
+        <div className="flex items-center gap-5 sm:gap-7">
+          <img
+            src={avatarDataUrl(p.avatar_config, userData.username)}
+            alt=""
+            className="h-20 w-20 shrink-0 rounded-full bg-green-100 sm:h-28 sm:w-28"
+          />
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-green-900 [overflow-wrap:anywhere] sm:text-4xl">{name}</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              @{userData.username}
+              {typeof friends === "number" && ` · ${friends.toLocaleString()} ${friends === 1 ? "friend" : "friends"}`}
+            </p>
           </div>
-        </section>
-
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Posts */}
-          <section className="min-w-0 rounded-2xl border border-gray-100 bg-white shadow-sm lg:col-span-2">
-            <h2 className="px-6 pt-5 font-semibold text-gray-900">
-              Posts{postCount !== null ? ` (${postCount})` : ""}
-            </h2>
-            {userId && (
-              <PostStream
-                key={userId}
-                cacheKey={`user:${userId}`}
-                loadPage={loadPosts}
-                onTotal={setPostCount}
-                sheet={false}
-                empty={
-                  <p className="py-8 text-center text-sm text-gray-500">
-                    {isSelf ? "You haven't posted yet." : `${p.first_name || userData.username} hasn't posted yet.`}
-                  </p>
-                }
-              />
-            )}
-          </section>
-
-          {/* About */}
-          <aside className="space-y-6">
-            {interests.length > 0 && (
-              <SideCard title="Interests">
-                <Chips items={interests} />
-              </SideCard>
-            )}
-            {awards.length > 0 && (
-              <SideCard title="Awards">
-                <Chips items={awards} icon={Award} />
-              </SideCard>
-            )}
-            {clubs.length > 0 && (
-              <SideCard title="Clubs">
-                <Chips items={clubs} icon={Users} />
-              </SideCard>
-            )}
-            {certifications.length > 0 && (
-              <SideCard title="Certifications">
-                <Chips items={certifications} icon={BadgeCheck} />
-              </SideCard>
-            )}
-            {/* null: this person hides their number of friends */}
-            {friendship?.friend_count !== null && (
-              <SideCard title="Connections">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl font-bold text-gray-900">{friendship?.friend_count ?? "–"}</span>
-                  <span className="text-sm text-gray-500">
-                    {friendship?.friend_count === 1 ? "Friend" : "Friends"}
-                  </span>
-                </div>
-              </SideCard>
-            )}
-            {!interests.length && !awards.length && !clubs.length && !certifications.length && (
-              <SideCard title="About">
-                <p className="flex items-center gap-2 text-sm text-gray-500">
-                  <Sparkles className="h-4 w-4" />
-                  {isSelf ? "Add interests and awards from Edit." : "Nothing here yet."}
-                </p>
-              </SideCard>
-            )}
-          </aside>
         </div>
-      </div>
-    </div>
+
+        {studies(p) && <p className="mt-5 font-medium text-gray-800">{studies(p)}</p>}
+        {p.bio && <p className="mt-2 whitespace-pre-line leading-relaxed text-gray-700 [overflow-wrap:anywhere]">{p.bio}</p>}
+
+        <div className="mt-5 flex min-h-10 flex-wrap gap-2">
+          {isSelf && (
+            <button ref={editButton} type="button" data-guide="profile-edit" disabled={opening} onClick={() => edit()} className={OUTLINE}>
+              {opening ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Pencil className="h-4 w-4" aria-hidden="true" />}
+              Edit profile
+            </button>
+          )}
+          {friendship && !isSelf && (
+            <>
+              <FriendButton
+                userId={userId}
+                name={shortName}
+                status={friendship.status}
+                requestId={friendship.request_id}
+                onChanged={loadFriendship}
+              />
+              <button type="button" onClick={() => openChatWith(userId)} className={OUTLINE}>
+                <MessageSquare className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+                Message
+              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger aria-label="More options" className={`${OUTLINE} !px-2.5`}>
+                  <MoreHorizontal className="h-5 w-5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setBlockOpen(true)} className="cursor-pointer text-red-600">
+                    <UserX className="mr-2 h-4 w-4" />
+                    Block {shortName}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <BlockUserDialog userId={userId} name={name} open={blockOpen} onOpenChange={setBlockOpen} onBlocked={() => navigate("/home")} />
+            </>
+          )}
+        </div>
+
+        {details.length > 0 ? (
+          <dl className="mt-8 border-t border-[color:var(--rule)] text-sm leading-relaxed">
+            {details.map(([label, items]) => (
+              <div key={label} className="gap-4 border-b border-[color:var(--rule)] py-3 sm:flex">
+                <dt className="w-32 shrink-0 text-gray-600">{label}</dt>
+                <dd className="min-w-0 text-gray-800 [overflow-wrap:anywhere]">{items.join(", ")}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          isSelf && (
+            <p className="mt-6 text-sm text-gray-600">
+              <button type="button" disabled={opening} onClick={() => edit("own-topic")} className="font-semibold text-green-800 underline underline-offset-2">Add your interests, clubs and awards</button>, so people know what to talk to you about.
+            </p>
+          )
+        )}
+
+        <h2 className="mt-10 font-display text-xl font-semibold text-gray-900">
+          Posts{postCount > 0 && <span className="ml-2 font-sans text-base font-normal text-gray-500">{postCount.toLocaleString()}</span>}
+        </h2>
+      </header>
+
+      <PostStream
+        key={userId}
+        cacheKey={`user:${userId}`}
+        loadPage={loadPosts}
+        onTotal={setPostCount}
+        empty={
+          <p className="py-6 text-sm text-gray-600">{isSelf ? "You haven't posted yet." : `${shortName} hasn't posted yet.`}</p>
+        }
+      />
+    </>
   );
 }

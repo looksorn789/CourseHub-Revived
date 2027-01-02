@@ -66,10 +66,10 @@
     "edit_profile": {
       "title": "Edit your profile",
       "steps": [
-        {"press": "nav-settings", "say": "Open Settings."},
-        {"press": "profile-edit", "say": "Press Edit Profile to unlock the form."},
+        {"press": "nav-profile", "say": "Open your profile. You edit it right there."},
+        {"press": "profile-edit", "missing": "Your profile is already open for editing. Change what you like and press Save.", "say": "Press Edit profile."},
         {"point": "profile-bio", "say": "Now you can change your details, such as your bio."},
-        {"point": "profile-save", "say": "Press Save when you're done. The form is open, so go ahead."}
+        {"point": "profile-save", "say": "Press Save when you're done. It's open now, so go ahead."}
       ]
     },
     "edit_post": {
@@ -200,10 +200,11 @@
     "change_avatar": {
       "title": "Change your avatar",
       "steps": [
-        {"press": "nav-settings", "say": "Open Settings."},
+        {"press": "nav-profile", "say": "Open your profile."},
+        {"press": "profile-edit", "missing": "Your profile is already open for editing. Press your picture to change it.", "say": "Press Edit profile."},
         {"press": "avatar-open", "say": "Press your picture to choose a new one."},
         {"press": "avatar-shuffle", "say": "Pick a style and a face, or let Surprise me choose one."},
-        {"point": "avatar-use", "say": "Press Use this avatar when you like it, and then save it on the Settings page. I'll leave that to you."}
+        {"point": "avatar-use", "say": "Press Use this avatar when you like it, and then press Save on your profile. I'll leave that to you."}
       ]
     },
     "dark_mode": {
