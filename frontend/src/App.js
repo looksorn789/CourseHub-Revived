@@ -11,6 +11,7 @@ import StudentProfile from "./components/Profile/StudentProfile";
 import ViewProfilePage from "./pages/ViewProfilePage";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import AuthLayout from "./components/auth/AuthLayout";
 import PrivateRoute from "./components/PrivateRoute";
 import Explore from "./pages/Explore";
 import Settings from "./pages/Settings";
@@ -26,6 +27,7 @@ import ChatWidget from "./components/chat/ChatWidget";
 import BottomNav from "./components/layout/BottomNav";
 import { AssistantProvider } from "./context/AssistantContext";
 import AssistantDock from "./components/assistant/AssistantDock";
+import { LessonBar } from "./components/assistant/LessonMode";
 
 function App() {
   return (
@@ -45,13 +47,18 @@ function App() {
       <BottomNav />
       {/* CourseAi's captions, voice controls and "Show me" cursor. */}
       <AssistantDock />
+      {/* Lesson mode: a small chat with suggested lessons on every page. */}
+      <LessonBar />
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/signup" element={<SignUp />} />
-        <Route path="/signin" element={<SignIn />} />
+        {/* One shared page, so the drawing carries on from form to form. */}
+        <Route element={<AuthLayout />}>
+          <Route path="/signup" element={<SignUp />} />
+          <Route path="/signin" element={<SignIn />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
+        </Route>
         <Route path="/settings" element={<PrivateRoute><Settings /> </PrivateRoute>}/>
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password/:token" element={<ResetPassword />} />
         <Route
           path="/home"
           element={

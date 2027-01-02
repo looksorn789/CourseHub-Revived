@@ -10,6 +10,7 @@ from models.forum import ForumVisibility
 from models.post import Post
 from routes.search import hidden_forum_ids
 from chat_socket import conversation_room, socketio, user_room
+from utils.blocks import blocked_ids, hide_blocked, is_chat_blocked
 from utils.chat_files import (
     MAX_ATTACHMENTS,
     describe,
@@ -29,6 +30,10 @@ def _me():
 
 def _not_found():
     return jsonify({"success": False, "error": "Conversation not found"}), 404
+
+
+def _blocked():
+    return jsonify({"success": False, "error": "You can't send messages in this chat"}), 403
 
 
 def _membership(conversation_id):
@@ -53,7 +58,11 @@ def _shared_post_snapshot(post_id: str, sender_id: str, conv: dict):
         return None, "Post not found"
     db = current_app.db
     posts, _ = Post(db, current_app.supabase).list_posts_with_authors(
-        {"_id": oid, "forum_id": {"$nin": hidden_forum_ids(db, sender_id)}},
+        {
+            "_id": oid,
+            "forum_id": {"$nin": hidden_forum_ids(db, sender_id)},
+            "user_id": hide_blocked(db, sender_id),
+        },
         per_page=1,
         include_forum=True,
     )
@@ -123,6 +132,8 @@ def start_conversation():
         )
         if found != len(others):
             return jsonify({"success": False, "error": "Some of those people don't exist"}), 400
+        if others & set(map(str, blocked_ids(current_app.db, user_id))):
+            return jsonify({"success": False, "error": "You can't message someone you picked"}), 403
 
         chat = Chat(current_app.db)
         conv_id = chat.find_or_create(user_id, list(others), str(data.get("name") or ""))
@@ -182,6 +193,8 @@ def send_message(conversation_id):
         if membership is None:
             return _not_found()
         user_id, chat, conv = membership
+        if is_chat_blocked(current_app.db, conv, user_id):
+            return _blocked()
         data = request.get_json(silent=True) or {}
         content = str(data.get("content") or "").strip()
         shared_post = None
@@ -228,6 +241,8 @@ def upload_attachment(conversation_id):
         if membership is None:
             return _not_found()
         user_id, chat, conv = membership
+        if is_chat_blocked(current_app.db, conv, user_id):
+            return _blocked()
         remove_attachments(chat.take_abandoned_uploads(user_id))
         attachment, error = store_attachment(
             str(conv["_id"]),

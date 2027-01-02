@@ -111,6 +111,7 @@ def delete_posts(db, query) -> None:
     delete_comments(db, {"post_id": {"$in": ids}})
     db["post_reactions"].delete_many({"post_id": {"$in": ids}})
     db["saved_posts"].delete_many({"post_id": {"$in": ids}})
+    db["reports"].delete_many({"post_id": {"$in": ids}})  # the email to us keeps a copy
 
     remove_shares(db, {"shared_post.post_id": {"$in": ids}})
     db["posts"].delete_many({"_id": {"$in": ids}})

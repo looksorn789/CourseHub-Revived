@@ -1,4 +1,3 @@
-import re
 from datetime import datetime
 from enum import Enum
 from typing import Dict, Optional, Tuple
@@ -25,9 +24,6 @@ def tags_lower(tags) -> list:
 class Post:
     _prepared_dbs = set()
 
-    # Validation patterns
-    TITLE_PATTERN = r"^[a-zA-Z0-9\s\-_.,!?'\"()]{3,150}$"
-
     # Field validation rules
     POST_FIELDS = {
         "title": {
@@ -35,8 +31,7 @@ class Post:
             "required": True,
             "min_length": 3,
             "max_length": 150,
-            "pattern": TITLE_PATTERN,
-            "error": "Title must be 3-150 characters and contain only letters, numbers, and basic punctuation",
+            "error": "Title must be 3-150 characters",
         },
         "content": {
             "type": str,
@@ -264,8 +259,6 @@ class Post:
                         errors.append(f"{field_name} must be at least {rules['min_length']} characters")
                     if "max_length" in rules and len(data[field_name].strip()) > rules["max_length"]:
                         errors.append(f"{field_name} must not exceed {rules['max_length']} characters")
-                    if "pattern" in rules and not re.match(rules["pattern"], data[field_name]):
-                        errors.append(rules["error"])
 
                 # Allowed values validation
                 if "allowed_values" in rules and data[field_name] not in rules["allowed_values"]:

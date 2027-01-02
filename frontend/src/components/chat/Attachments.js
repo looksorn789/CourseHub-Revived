@@ -11,17 +11,17 @@ const isImage = (a) => a.kind === "image";
 export function AttachmentTray({ items, onRemove, disabled }) {
   if (!items.length) return null;
   return (
-    <ul aria-label="Attachments to send" className="flex gap-2 overflow-x-auto border-t border-gray-100 bg-white px-3 pb-1 pt-3">
+    <ul aria-label="Attachments to send" className="flex gap-2 overflow-x-auto border-t border-[color:var(--rule)] px-3 pb-1 pt-3">
       {items.map((item) => (
         <li key={item.key} className="relative shrink-0">
           {isImage(item) ? (
             <img src={item.thumb} alt={item.name} className="h-20 w-20 rounded-xl bg-gray-100 object-cover" />
           ) : (
-            <span className="flex h-20 w-44 items-center gap-2 rounded-xl bg-gray-100 px-3">
+            <span className="flex h-20 w-44 items-center gap-2 rounded-xl border border-[color:var(--rule)] px-3">
               <FileText className="h-6 w-6 shrink-0 text-green-700" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-gray-900">{item.name}</span>
-                <span className="block text-xs text-gray-500">{formatSize(item.size)}</span>
+                <span className="block text-xs text-gray-600">{formatSize(item.size)}</span>
               </span>
             </span>
           )}
@@ -90,10 +90,10 @@ export function MessageAttachments({ attachments }) {
   return (
     <>
       {images.length === 1 && (
-        <Picture image={images[0]} onOpen={() => setViewing(0)} style={singleStyle(images[0])} className="rounded-[20px]" />
+        <Picture image={images[0]} onOpen={() => setViewing(0)} style={singleStyle(images[0])} className="rounded-xl" />
       )}
       {images.length > 1 && (
-        <div className="grid w-full max-w-[26rem] grid-cols-2 gap-1 overflow-hidden rounded-[20px]">
+        <div className="grid w-full max-w-[26rem] grid-cols-2 gap-1 overflow-hidden rounded-xl">
           {images.map((image, i) => (
             <Picture
               key={image.url || i}
@@ -111,14 +111,14 @@ export function MessageAttachments({ attachments }) {
           href={file.url || undefined}
           target="_blank"
           rel="noreferrer"
-          className="flex w-64 max-w-full items-center gap-3 rounded-[20px] border border-gray-200 bg-white p-3 shadow-sm hover:bg-gray-50"
+          className="flex w-64 max-w-full items-center gap-3 rounded-xl border border-[color:var(--rule)] bg-[var(--sheet)] p-3 transition-colors hover:border-green-700"
         >
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-100 text-[11px] font-bold uppercase text-green-800">
             {extensionOf(file.name).slice(0, 5)}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-gray-900">{file.name}</span>
-            <span className="block text-xs text-gray-500">{formatSize(file.size)}</span>
+            <span className="block text-xs text-gray-600">{formatSize(file.size)}</span>
           </span>
           <Download className="h-5 w-5 shrink-0 text-gray-400" />
         </a>

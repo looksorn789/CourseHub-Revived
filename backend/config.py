@@ -19,6 +19,9 @@ class Config:
     JWT_IDENTITY_CLAIM = "sub"
     JWT_DECODE_AUDIENCE = "authenticated"
     JWT_DECODE_ISSUER = os.getenv("SUPABASE_URL") + "/auth/v1"
+    # Seconds our clock and Supabase's may differ. Without it, a slow clock
+    # refuses brand new tokens as "not yet valid", right after signing in.
+    JWT_DECODE_LEEWAY = 30
     JWT_ERROR_MESSAGE_KEY = "msg"
     JWT_COOKIE_CSRF_PROTECT = False
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
@@ -38,6 +41,8 @@ class Config:
     AI_CREDIT_PER_USER = float(os.getenv("AI_CREDIT_PER_USER", "1"))
     # Who gets the requests for more credits.
     AI_INQUIRY_EMAIL = os.getenv("AI_INQUIRY_EMAIL")
+    # Who gets reported posts.
+    REPORT_EMAIL = os.getenv("REPORT_EMAIL") or AI_INQUIRY_EMAIL
     # Largest request body Flask accepts (chat files are the biggest, up to 13 MB).
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
     DEBUG = os.getenv("DEBUG", "False") == "True"

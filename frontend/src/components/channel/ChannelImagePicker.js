@@ -5,12 +5,6 @@ import { forumService } from "../../services/forumService";
 import { shrinkImage, IMAGE_LIMITS } from "../../utils/imageResize";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/Dialog";
 
-// Shown when a channel has no custom image.
-export const DEFAULT_CHANNEL_BANNER =
-  "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?auto=format&fit=crop&w=1200&h=400&q=80";
-export const DEFAULT_CHANNEL_ICON =
-  "https://images.unsplash.com/photo-1527430253228-e93688616381?auto=format&fit=crop&w=200&h=200&q=80";
-
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 // Same limits as the API (backend/routes/forum.py CHANNEL_IMAGE_KINDS).
 const MAX_BYTES = { avatar: 2 * 1024 * 1024, banner: 5 * 1024 * 1024 };
@@ -124,7 +118,6 @@ export function ChannelImagePicker({ kind, label, currentUrl, value, onChange, d
 
   const shown = preview || (!value.removed && currentUrl) || null;
   const isBanner = kind === "banner";
-  const fullSize = shown || (isBanner ? DEFAULT_CHANNEL_BANNER : DEFAULT_CHANNEL_ICON.replace("w=200&h=200", "w=600&h=600"));
 
   return (
     <div className="space-y-2">
@@ -132,18 +125,17 @@ export function ChannelImagePicker({ kind, label, currentUrl, value, onChange, d
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => setEnlarged(true)}
-          aria-label={`Enlarge ${label.toLowerCase()}`}
-          className={`relative shrink-0 cursor-zoom-in overflow-hidden transition active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2 border border-dashed border-green-300 bg-green-50 ${
-            isBanner ? "h-16 w-40 rounded-lg" : "h-16 w-16 rounded-full"
+          disabled={disabled && !shown}
+          onClick={() => (shown ? setEnlarged(true) : inputRef.current?.click())}
+          aria-label={`${shown ? "Enlarge" : "Upload"} ${label.toLowerCase()}`}
+          className={`relative shrink-0 overflow-hidden ${shown ? "cursor-zoom-in" : ""} transition active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2 border border-[color:var(--rule-strong)] ${
+            isBanner ? "h-16 w-40 rounded-lg" : "h-16 w-16 rounded-2xl"
           }`}
         >
           {shown ? (
             <img src={shown} alt="" className="h-full w-full object-cover" />
           ) : (
-            <span className="flex h-full w-full items-center justify-center text-[11px] text-green-700">
-              Default
-            </span>
+            <ImagePlus className="mx-auto h-5 w-5 text-green-800" aria-hidden="true" />
           )}
         </button>
         <div className="flex flex-wrap gap-2">
@@ -151,7 +143,7 @@ export function ChannelImagePicker({ kind, label, currentUrl, value, onChange, d
             type="button"
             disabled={disabled}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center rounded-md border border-green-300 bg-white px-3 py-1.5 text-sm text-green-700 hover:bg-green-50 disabled:opacity-50"
+            className="inline-flex h-9 items-center rounded-lg border border-[color:var(--rule-strong)] px-3 text-sm font-medium text-green-800 hover:bg-[color:var(--hover)] disabled:opacity-50"
           >
             <ImagePlus className="mr-1.5 h-4 w-4" />
             {shown ? "Change" : "Upload"}
@@ -164,7 +156,7 @@ export function ChannelImagePicker({ kind, label, currentUrl, value, onChange, d
                 setError("");
                 onChange({ file: null, removed: Boolean(currentUrl) });
               }}
-              className="inline-flex items-center rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+              className="inline-flex h-9 items-center px-2 text-sm text-gray-600 hover:text-red-600 disabled:opacity-50"
             >
               <Trash2 className="mr-1.5 h-4 w-4" />
               Remove
@@ -190,17 +182,15 @@ export function ChannelImagePicker({ kind, label, currentUrl, value, onChange, d
         <DialogContent className="w-[calc(100vw-2rem)] max-w-2xl rounded-3xl bg-white sm:rounded-3xl">
           <DialogTitle className="text-lg font-bold text-gray-900">{label}</DialogTitle>
           <img
-            src={fullSize}
+            src={shown}
             alt={`${label} preview`}
             className={
               isBanner
                 ? "max-h-[65dvh] w-full rounded-2xl bg-green-50 object-contain"
-                : "mx-auto aspect-square w-full max-w-[min(24rem,60dvh)] rounded-full bg-green-50 object-cover"
+                : "mx-auto aspect-square w-full max-w-[min(24rem,60dvh)] rounded-3xl bg-green-50 object-cover"
             }
           />
-          <DialogDescription className={shown ? "sr-only" : "text-center text-sm text-gray-500"}>
-            {shown ? `Enlarged ${label.toLowerCase()}` : "This is the default picture. Upload your own to replace it."}
-          </DialogDescription>
+          <DialogDescription className="sr-only">Enlarged {label.toLowerCase()}</DialogDescription>
         </DialogContent>
       </Dialog>
     </div>

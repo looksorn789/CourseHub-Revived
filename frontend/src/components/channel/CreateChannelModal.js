@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PlusCircle, Check, Loader2 } from "lucide-react";
+import { Plus, Loader2 } from "lucide-react";
 import Button from "../ui/Button";
 import Label from "../ui/Label";
-import Input from "../ui/Input";
-import AutoTextarea from "../ui/AutoTextarea";
+import TextareaAutosize from "react-textarea-autosize";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/Select";
 import { Dialog, DialogContent, DialogTitle } from "../ui/Dialog";
 import { forumService } from "../../services/forumService";
@@ -15,10 +14,6 @@ import {
   applyChannelImageChanges,
   emptyImageChange,
 } from "./ChannelImagePicker";
-
-function cn(...classes) {
-  return classes.filter(Boolean).join(" ");
-}
 
 export function CreateChannelModal({ onCreated }) {
   const navigate = useNavigate();
@@ -85,7 +80,7 @@ export function CreateChannelModal({ onCreated }) {
     if (avatar.file || banner.file) {
       setStatus("Uploading images…");
       const { errors } = await applyChannelImageChanges(data.forum.id, { avatar, banner });
-      errors.forEach((msg) => toast.error(`${msg}. You can try again from Edit Channel.`));
+      errors.forEach((msg) => toast.error(`${msg}. You can try again with the Edit button.`));
     }
     setIsSubmitting(false);
 
@@ -99,45 +94,31 @@ export function CreateChannelModal({ onCreated }) {
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <Button
         data-guide="channel-new"
-        className="w-full bg-green-600 hover:bg-green-700 text-white h-10 flex items-center justify-center transition-all duration-300 ease-in-out transform hover:scale-105"
+        variant="ghost"
+        size="icon"
+        aria-label="Create a channel"
+        title="Create a channel"
+        className="h-10 w-10 shrink-0 text-green-800 hover:bg-[color:var(--hover)] hover:text-green-800"
         onClick={() => setIsOpen(true)}
       >
-        <PlusCircle className="mr-2 h-4 w-4" />
-        <span className="text-sm font-medium">Create Channel</span>
+        <Plus className="h-5 w-5" />
       </Button>
-      <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto sm:max-w-[500px] bg-white pb-0">
+      <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto rounded-2xl border-0 bg-[var(--sheet)] pb-0 sm:max-w-[500px] sm:rounded-2xl">
         {/* Wider phones scale the form up so it keeps the proportions it has on a 393px one. */}
         <div className="grid min-w-0 gap-4 min-[400px]:max-sm:[zoom:1.05] min-[425px]:max-sm:[zoom:1.1]">
-        <DialogTitle className="text-2xl font-bold text-green-600">
-          Create New Channel
+        <DialogTitle className="font-display text-3xl font-semibold tracking-tight text-green-900">
+          New channel
         </DialogTitle>
-        <p className="text-gray-500">You'll be the channel's owner and can edit it later.</p>
+        <p className="text-sm text-gray-600">You'll own it, and can change everything later.</p>
 
-        {/* Steps */}
-        <div className="mb-4">
-          <div className="flex justify-around items-start">
+        <div>
+          <p className="text-sm font-medium text-gray-700">
+            Step {currentStep + 1} of {CREATION_STEPS.length}: {CREATION_STEPS[currentStep].description}
+          </p>
+          <div className="mt-2 flex gap-1.5" aria-hidden="true">
             {CREATION_STEPS.map((step, index) => (
-              <div key={step.title} className="flex flex-col items-center">
-                <div
-                  className={cn(
-                    "w-10 h-10 rounded-full flex items-center justify-center text-white font-bold mb-2",
-                    index <= currentStep ? "bg-green-600" : "bg-gray-300",
-                  )}
-                >
-                  {index < currentStep ? <Check className="w-6 h-6" /> : index + 1}
-                </div>
-                <div className="text-xs text-center">
-                  <p className="font-semibold">{step.title}</p>
-                  <p className="text-gray-500">{step.description}</p>
-                </div>
-              </div>
+              <span key={step.title} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${index <= currentStep ? "bg-green-700" : "bg-[color:var(--rule)]"}`} />
             ))}
-          </div>
-          <div className="mt-4 h-2 bg-gray-200 rounded-full">
-            <div
-              className="h-full bg-green-600 rounded-full transition-all duration-300 ease-in-out"
-              style={{ width: `${((currentStep + 1) / CREATION_STEPS.length) * 100}%` }}
-            />
           </div>
         </div>
 
@@ -146,34 +127,37 @@ export function CreateChannelModal({ onCreated }) {
             <>
               <div className="space-y-2">
                 <Label htmlFor="channelName">Channel Name</Label>
-                <Input
-                  id="channelName"
-                  data-guide="channel-name"
-                  value={channelName}
-                  onChange={(e) => setChannelName(e.target.value)}
-                  placeholder="e.g. CS 101 Study Group"
-                  required
-                  minLength={3}
-                  maxLength={50}
-                  pattern="[A-Za-z0-9 \-]+"
-                  title="Letters, numbers, spaces and hyphens only"
-                  className="border-green-300 focus:border-green-500 focus:ring-green-500"
-                />
+                <div className="ink-field">
+                  <input
+                    id="channelName"
+                    data-guide="channel-name"
+                    value={channelName}
+                    onChange={(e) => setChannelName(e.target.value)}
+                    placeholder="e.g. CS 101 Study Group"
+                    required
+                    minLength={3}
+                    maxLength={50}
+                    pattern="[A-Za-z0-9 \-]+"
+                    title="Letters, numbers, spaces and hyphens only"
+                  />
+                </div>
                 <p className="text-xs text-gray-500">3–50 characters: letters, numbers, spaces, hyphens.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="description">Description</Label>
-                <AutoTextarea
-                  id="description"
-                  data-guide="channel-description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What will people discuss here?"
-                  required
-                  minLength={10}
-                  maxLength={500}
-                  className="border-green-300 focus:border-green-500 focus:ring-green-500"
-                />
+                <div className="ink-field">
+                  <TextareaAutosize
+                    id="description"
+                    minRows={3}
+                    data-guide="channel-description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="What will people discuss here?"
+                    required
+                    minLength={10}
+                    maxLength={500}
+                  />
+                </div>
                 <p className="text-xs text-gray-500">{description.trim().length}/500 (at least 10)</p>
               </div>
             </>
@@ -186,7 +170,7 @@ export function CreateChannelModal({ onCreated }) {
                 <SelectTrigger
                   id="category"
                   data-guide="channel-category"
-                  className="border-green-300 focus:border-green-500 focus:ring-green-500"
+                  className="h-11 border-[color:var(--rule-strong)] bg-transparent shadow-none"
                 >
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
@@ -218,7 +202,7 @@ export function CreateChannelModal({ onCreated }) {
                 disabled={isSubmitting}
               />
               <p className="text-xs text-gray-500">
-                Skip this to use the default images. You can change them later.
+                Skip this and your channel gets its own color and pattern.
               </p>
             </div>
           )}
@@ -229,7 +213,7 @@ export function CreateChannelModal({ onCreated }) {
             </p>
           )}
 
-          <div className="sticky bottom-0 z-10 -mx-5 border-t border-gray-100 bg-white px-5 py-4 flex justify-between">
+          <div className="sticky bottom-0 z-10 -mx-5 border-t border-[color:var(--rule)] bg-[var(--sheet)] px-5 py-4 flex justify-between">
             {currentStep > 0 && (
               <Button
                 type="button"
@@ -238,16 +222,17 @@ export function CreateChannelModal({ onCreated }) {
                   setError("");
                   setCurrentStep((s) => s - 1);
                 }}
-                className="bg-white text-green-600 border border-green-600 hover:bg-green-50"
+                variant="ghost"
+                className="h-11 px-2 text-gray-600 hover:bg-transparent hover:text-green-800"
               >
-                Previous
+                Back
               </Button>
             )}
             <Button
               type="submit"
               data-guide={isLastStep ? "channel-create" : "channel-next"}
               disabled={isSubmitting}
-              className="bg-green-600 hover:bg-green-700 text-white ml-auto"
+              className="ml-auto h-11 rounded-xl bg-green-700 px-5 font-semibold text-snow hover:bg-green-800"
             >
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isSubmitting && status ? status : isLastStep ? "Create Channel" : "Next"}

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
+import BookLoader from "../ui/BookLoader";
 import { Post } from "./Post";
 import { FullPostModal } from "./FullPostModal";
 import { applyPostImageChanges } from "./PostImages";
@@ -14,29 +15,12 @@ import { getCached, invalidateCached, setCached } from "../../utils/queryCache";
 const PER_PAGE = 20;
 export { PER_PAGE };
 
-function FeedSkeleton() {
-  return (
-    <div className="space-y-4" aria-label="Loading your feed">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="animate-pulse rounded-2xl border border-gray-100 bg-white p-6">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-gray-200" />
-            <div className="h-4 w-40 rounded bg-gray-200" />
-          </div>
-          <div className="mb-2 h-5 w-2/3 rounded bg-gray-200" />
-          <div className="h-4 w-full rounded bg-gray-100" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /**
  * A paginated list of post cards with the full post view, edit/delete for
  * the author and "Load more". `loadPage(page)` returns the API's
- * { posts, page, total_pages }.
+ * { posts, page, total_pages }. Pass sheet={false} when it's already on a card.
  */
-export default function PostStream({ loadPage: fetchPage, empty = null, header = null, onTotal, cacheKey = null }) {
+export default function PostStream({ loadPage: fetchPage, empty = null, header = null, onTotal, cacheKey = null, sheet = true, showChannel = true }) {
   // With a cacheKey, start from the cached first page (instant), then refresh.
   const storeKey = cacheKey ? `posts:${cacheKey}` : null;
   const [cached] = useState(() => (storeKey ? getCached(storeKey) : undefined));
@@ -149,7 +133,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
     const { images, errors } = await applyPostImageChanges(postId, updatedData.imageChanges);
     if (images) updated.images = images;
     errors.forEach((msg) => toast.error(`Photo change failed: ${msg}`));
-    invalidateCached("posts:", "channelposts:");
+    invalidateCached("posts:");
     setPosts((prev) =>
       prev.map((p) => (p.id === postId ? { ...p, ...updatedFields(updated), images: updated.images || p.images } : p)),
     );
@@ -163,15 +147,20 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
       saveFirstPage(next, hasMore);
       return next;
     });
-    invalidateCached("posts:", "channelposts:");
+    invalidateCached("posts:");
     toast.success("Post deleted");
   };
+
+  const setCommentCount = (postId, commentCount) =>
+    setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, commentCount } : p)));
+
+  const handleAuthorBlocked = (authorId) => setPosts((prev) => prev.filter((p) => p.author.id !== authorId));
 
   if (loading) {
     return (
       <div className="px-4 py-6 sm:py-8">
         {header}
-        <FeedSkeleton />
+        <BookLoader />
       </div>
     );
   }
@@ -190,18 +179,22 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
   return (
     <div className="w-full px-4 py-6 sm:py-8">
       {header}
-      <AnimatePresence>
-        {posts.map((post) => (
-          <Post
-            key={post.id}
-            post={post}
-            onClick={() => setSelectedPost(post)}
-            onEdit={handleEditPost}
-            onDelete={handleDeletePost}
-            currentUserId={currentUserId}
-          />
-        ))}
-      </AnimatePresence>
+      <div className={sheet ? "sheet" : "-mx-4"}>
+        <AnimatePresence>
+          {posts.map((post) => (
+            <Post
+              key={post.id}
+              post={post}
+              onClick={() => setSelectedPost(post)}
+              onEdit={handleEditPost}
+              onDelete={handleDeletePost}
+              onAuthorBlocked={handleAuthorBlocked}
+              currentUserId={currentUserId}
+              showChannel={showChannel}
+            />
+          ))}
+        </AnimatePresence>
+      </div>
 
       {hasMore && (
         <div className="mt-4 text-center">
@@ -209,7 +202,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
             type="button"
             onClick={loadMore}
             disabled={loadingMore}
-            className="inline-flex items-center rounded-full bg-green-50 px-5 py-2 text-sm font-medium text-green-700 hover:bg-green-100 disabled:opacity-60"
+            className="inline-flex items-center rounded-xl border border-[color:var(--rule-strong)] px-5 py-2 text-sm font-medium text-green-800 hover:bg-[color:var(--hover)] disabled:opacity-60"
           >
             {loadingMore && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Load more posts
@@ -224,6 +217,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
             isOpen={!!selectedPost}
             onClose={() => setSelectedPost(null)}
             currentUserId={currentUserId}
+            onCommentCount={setCommentCount}
           />
         )}
       </AnimatePresence>

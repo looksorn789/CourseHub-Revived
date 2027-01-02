@@ -29,6 +29,7 @@ import DarkModeLabel from "./DarkModeLabel";
 import { useDarkMode } from "../../utils/theme";
 import SearchBar from "./SearchBar";
 import SearchOverlay from "./SearchOverlay";
+import { LessonButton } from "../assistant/LessonMode";
 import NotificationBell from "./NotificationBell";
 import { useChat } from "../../context/ChatContext";
 import { clearSession } from "../../utils/signOut";
@@ -41,7 +42,7 @@ function Header() {
   const [darkMode, setDarkMode] = useDarkMode();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pendingRequests = usePendingFriendRequests();
-  const { unreadTotal: unreadMessages, panelOpen } = useChat();
+  const { unreadTotal: unreadMessages, panelOpen, togglePanel } = useChat();
   const onMessagesPage = location.pathname.startsWith("/messages");
   const [user, setUser] = useState({
     name: "",
@@ -89,6 +90,8 @@ function Header() {
     };
 
     fetchUserData();
+    window.addEventListener("profile-saved", fetchUserData); // you edited it on your profile
+    return () => window.removeEventListener("profile-saved", fetchUserData);
   }, [navigate]);
 
   const handleSignOut = async () => {
@@ -122,12 +125,14 @@ function Header() {
 
 
   return (
-    <header className="sticky top-0 z-10 bg-white border-b border-green-100">
-      <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+    <header className="sticky top-0 z-10 border-b border-[color:var(--rule)] bg-[color:var(--desk)]">
+      <div className="mx-auto w-full max-w-[90rem] px-4 py-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
-          <Link to="/home" className="flex items-center space-x-2">
-            <BookOpen className="h-7 w-7 sm:h-8 sm:w-8 text-green-600" />
-            <h1 className="text-xl sm:text-2xl font-bold text-green-600">CourseHub</h1>
+          <Link to="/home" className="flex items-center gap-2 rounded-lg text-green-800">
+            <BookOpen className="h-6 w-6" aria-hidden="true" />
+            <span className="font-display text-xl font-semibold tracking-tight [font-variation-settings:'opsz'_72] sm:text-2xl">
+              CourseHub
+            </span>
           </Link>
           <div className="flex-1 max-w-xl mx-4 hidden md:block">
             <SearchBar onNavigate={() => setIsMenuOpen(false)} />
@@ -135,12 +140,15 @@ function Header() {
           <div className="flex items-center space-x-1 sm:space-x-4">
             {/* Below md there is no room for the search box; this opens it full screen. */}
             <SearchOverlay />
+            <LessonButton />
             <Button
               variant="ghost"
               size="icon"
               aria-label={unreadMessages ? `Messages, ${unreadMessages} unread` : "Messages"}
-              onClick={() => navigate("/messages")}
-              className={`relative hidden sm:flex text-green-600 hover:bg-green-100 transition-colors duration-200 h-10 w-10 p-2 ${onMessagesPage || panelOpen ? "bg-green-100" : ""}`}
+              aria-expanded={onMessagesPage ? undefined : panelOpen}
+              data-guide={panelOpen ? undefined : "chat-open"}
+              onClick={() => (onMessagesPage ? navigate("/messages") : togglePanel())}
+              className={`relative hidden h-10 w-10 p-2 text-gray-700 transition-colors hover:bg-[color:var(--hover)] hover:text-green-800 sm:flex ${onMessagesPage || panelOpen ? "bg-[color:var(--hover)] text-green-800" : ""}`}
             >
               <MessageSquare className="h-5 w-5" />
               {unreadMessages > 0 && (
@@ -218,7 +226,7 @@ function Header() {
                   size="icon"
                   data-guide="menu-open"
                   aria-label={pendingRequests ? `Open menu (${pendingRequests} friend requests)` : "Open menu"}
-                  className="relative hidden sm:inline-flex lg:hidden text-green-600 hover:bg-green-100 transition-colors duration-200"
+                  className="relative hidden sm:inline-flex lg:hidden text-gray-700 transition-colors hover:bg-[color:var(--hover)] hover:text-green-800"
                 >
                   <Menu className="h-6 w-6" />
                   {pendingRequests > 0 && (

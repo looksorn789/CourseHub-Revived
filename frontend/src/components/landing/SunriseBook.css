@@ -1,0 +1,63 @@
+/* The paper and ink colors of the whole landing page. */
+.paper {
+  --paper: #fdfbf6;
+  --sheet: #ffffff;
+  --ink: #23372c;
+  --sun: #e9c27a;
+  --sun-deep: #a8741f;
+  background: var(--paper);
+}
+.dark .paper {
+  --paper: rgb(var(--page));
+  --sheet: #2b2e31;
+  --ink: #cfe3d6;
+  --sun: #d3a655;
+  --sun-deep: #e9c27a;
+}
+
+/* Takes the space left under the text; the drawing fits itself inside. */
+.sunrise-stage {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 15rem;
+}
+.sunrise-book {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  /* Wider than a phone, so the book stays a good size; only the line is cut off. */
+  width: 136%;
+  left: -25%;
+  overflow: visible; /* the line comes in from the edge of the page */
+}
+@media (min-width: 640px) {
+  .sunrise-book {
+    width: 100%;
+    left: 0;
+  }
+}
+
+.sunrise-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sunrise-pages {
+  fill: var(--sheet);
+}
+.sunrise-sun {
+  fill: var(--sun);
+}
+.sunrise-rays {
+  stroke: var(--sun);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sunrise-pen {
+  stroke: #1d2f25;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}

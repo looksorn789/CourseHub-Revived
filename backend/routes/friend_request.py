@@ -4,6 +4,7 @@ from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.friend_request import FriendRequest, RequestStatus
 from models.user import UserModel
+from utils.blocks import blocked_ids
 from utils.helpers import get_user_id
 from utils.privacy import can_see, friend_ids, visible_profile
 
@@ -22,6 +23,8 @@ def send_request():
         receiver_id = data.get("receiver_id")
         if not receiver_id:
             return jsonify({"error": "Receiver ID is required"}), 400
+        if receiver_id in map(str, blocked_ids(current_app.db, sender_id)):
+            return jsonify({"error": "You can't add this person"}), 400
 
         friend_request = FriendRequest(current_app.db, current_app.supabase)
         _, error, request_id = friend_request.create_request(sender_id, receiver_id)
@@ -189,6 +192,8 @@ def friendship_status(user_id):
         except InvalidId:
             return jsonify({"error": "User not found"}), 404
         me_oid = ObjectId(me)
+        if other in blocked_ids(current_app.db, me):
+            return jsonify({"error": "User not found"}), 404
 
         status, request_id = ("self", None) if other == me_oid else ("none", None)
         friend_count = 0

@@ -70,7 +70,7 @@ export default function SearchBar({ onNavigate, className = "" }) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className="h-10 w-full rounded-full border border-transparent bg-gray-100 pl-10 pr-9 text-sm focus:border-green-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-green-500"
+        className="h-10 w-full rounded-xl border border-[color:var(--rule)] bg-[color:var(--sheet)] pl-10 pr-9 text-sm focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-500"
       />
       {loading && (
         <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-400" />

@@ -3,8 +3,9 @@ import { KeyRound, Loader2, MailCheck } from "lucide-react";
 import Button from "../ui/Button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/Dialog";
 import { requestResetPassword } from "../../services/authService";
+import { ROW_BUTTON } from "./Section";
 
-/** "Reset Password" button: confirms, then emails the signed-in user a link. */
+/** "Reset password" button: confirms, then emails the signed-in user a link. */
 export default function ResetPasswordDialog({ email }) {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -38,9 +39,8 @@ export default function ResetPasswordDialog({ email }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" disabled={!email} className="border-green-600 text-green-700 hover:bg-green-50">
-          <KeyRound className="mr-2 h-4 w-4" />
-          Reset Password
+        <Button variant="outline" disabled={!email} className={ROW_BUTTON}>
+          Reset password
         </Button>
       </DialogTrigger>
       <DialogContent className="w-[calc(100vw-2rem)] rounded-3xl bg-white text-center sm:max-w-md sm:rounded-3xl">

@@ -90,7 +90,10 @@ def erase_user_data(db, user_id: str) -> None:
     )
 
     db["saved_posts"].delete_many({"user_id": me})
-    db["ai_chats"].delete_many({"_id": me})
+    db["blocks"].delete_many({"$or": [{"blocker": me}, {"blocked": me}]})
+    db["reports"].delete_many({"$or": [{"reporter_id": me}, {"author_id": me}]})
+    db["ai_conversations"].delete_many({"user_id": me})
+    db["ai_chats"].delete_many({"_id": me})  # from before there were several chats
     db["ai_credits"].delete_many({"_id": me})
     db["friend_requests"].delete_many({"$or": [{"sender_id": me}, {"receiver_id": me}]})
     _leave_chats(db, me)

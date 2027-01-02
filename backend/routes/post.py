@@ -3,7 +3,6 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify, current_app
 from bson import ObjectId
 from bson.errors import InvalidId
-import bleach
 from flask_jwt_extended import jwt_required, get_jwt_identity, verify_jwt_in_request
 from models.post import Post, PostType
 from models.post_reaction import REACTION_TYPES, PostReactions
@@ -12,9 +11,11 @@ from models.forum import ForumStatus, ForumVisibility
 from models.friend_request import RequestStatus
 from routes.forum import visible_forum
 from routes.search import hidden_forum_ids
+from utils.blocks import hide_blocked
 from utils.cleanup import delete_posts, update_shares
 from utils.cache import popular_tags as popular_tags_cache
 from utils.helpers import serialize_mongo_doc, get_user_id
+from utils.text import plain_line, plain_text
 from utils.storage import POST_IMAGE_BUCKET, read_image_upload, remove_images, upload_image
 
 post_bp = Blueprint("post_bp", __name__)
@@ -44,14 +45,10 @@ def create_post(forum_id):
         post_data = {
             "forum_id": forum_id,
             "user_id": user_id,
-            "title": bleach.clean(str(data.get("title", "")).strip()),
-            "content": bleach.clean(
-                str(data.get("content", "")).strip(),
-                tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
-                strip=True
-            ),
+            "title": plain_line(data.get("title", "")),
+            "content": plain_text(data.get("content", "")),
             "type": str(data.get("type", "")).strip(),
-            "tags": [bleach.clean(tag) for tag in data.get("tags", [])][:5]
+            "tags": [t for t in map(plain_line, data.get("tags", [])) if t][:5]
         }
 
         # Create post
@@ -115,7 +112,11 @@ def get_post(post_id):
             return jsonify({"success": False, "error": "User not found"}), 404
         hidden = hidden_forum_ids(current_app.db, user_id)
         posts, _ = Post(current_app.db, current_app.supabase).list_posts_with_authors(
-            {"_id": ObjectId(post_id), "forum_id": {"$nin": hidden}},
+            {
+                "_id": ObjectId(post_id),
+                "forum_id": {"$nin": hidden},
+                "user_id": hide_blocked(current_app.db, user_id),
+            },
             per_page=1,
             include_forum=True,
             viewer_id=user_id,
@@ -134,13 +135,9 @@ def clean_post_edit(data):
     """(fields to save, None) or (None, error)."""
     update_data = {}
     if "title" in data:
-        update_data["title"] = bleach.clean(str(data["title"]).strip())
+        update_data["title"] = plain_line(data["title"])
     if "content" in data:
-        update_data["content"] = bleach.clean(
-            str(data["content"]).strip(),
-            tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
-            strip=True
-        )
+        update_data["content"] = plain_text(data["content"])
     if "type" in data:
         update_data["type"] = str(data["type"]).strip()
         if update_data["type"] not in [t.value for t in PostType]:
@@ -148,7 +145,7 @@ def clean_post_edit(data):
     if "tags" in data:
         if not isinstance(data["tags"], list):
             return None, "Tags must be a list"
-        update_data["tags"] = [bleach.clean(str(tag)) for tag in data["tags"]][:5]
+        update_data["tags"] = [t for t in map(plain_line, data["tags"]) if t][:5]
     return update_data, None
 
 
@@ -326,13 +323,17 @@ def _own_post_or_error(post_id):
 
 
 def visible_post(post_id, user_id):
-    """The post if the user may see it (not in a hidden forum), else None."""
+    """The post if the user may see it (not in a hidden forum, nobody blocked), else None."""
     try:
         oid = ObjectId(post_id)
     except InvalidId:
         return None
     return current_app.db["posts"].find_one(
-        {"_id": oid, "forum_id": {"$nin": hidden_forum_ids(current_app.db, user_id)}},
+        {
+            "_id": oid,
+            "forum_id": {"$nin": hidden_forum_ids(current_app.db, user_id)},
+            "user_id": hide_blocked(current_app.db, user_id),
+        },
         {"_id": 1},
     )
 
@@ -413,7 +414,11 @@ def list_saved_posts():
         visible = {
             p["_id"]
             for p in db["posts"].find(
-                {"_id": {"$in": saved_ids}, "forum_id": {"$nin": hidden_forum_ids(db, user_id)}},
+                {
+                    "_id": {"$in": saved_ids},
+                    "forum_id": {"$nin": hidden_forum_ids(db, user_id)},
+                    "user_id": hide_blocked(db, user_id),
+                },
                 {"_id": 1},
             )
         }
@@ -522,6 +527,7 @@ def posts_by_tag(tag):
         query = {
             "tags_lower": tag.lower(),  # indexed exact match
             "forum_id": {"$nin": hidden_forum_ids(current_app.db, user_id)},
+            "user_id": hide_blocked(current_app.db, user_id),
         }
         posts, total = Post(current_app.db, current_app.supabase).list_posts_with_authors(
             query, page=page, per_page=per_page, sort_field="created_at", include_forum=True,
@@ -557,7 +563,7 @@ def posts_by_user(user_id):
             return jsonify({"success": False, "error": "User not found"}), 404
         posts, total = Post(current_app.db, current_app.supabase).list_posts_with_authors(
             {
-                "user_id": ObjectId(user_id),
+                "user_id": {"$eq": ObjectId(user_id), **hide_blocked(current_app.db, viewer_id)},
                 "forum_id": {"$nin": hidden_forum_ids(current_app.db, viewer_id)},
             },
             page=page,
@@ -677,6 +683,7 @@ def get_feed():
             "$and": [
                 {"$or": [{"forum_id": {"$in": joined}}, {"user_id": {"$in": people}}]},
                 {"forum_id": {"$nin": hidden}},
+                {"user_id": hide_blocked(db, user_id)},
             ]
         }
         post_model = Post(current_app.db, current_app.supabase)
@@ -736,7 +743,7 @@ def list_forum_posts(forum_id):
         ):
             return jsonify({"success": False, "error": "Forum not found"}), 404
 
-        query = {"forum_id": ObjectId(forum_id)}
+        query = {"forum_id": ObjectId(forum_id), "user_id": hide_blocked(current_app.db, viewer_id)}
         if post_type:
             query["type"] = post_type
         post_model = Post(current_app.db, current_app.supabase)

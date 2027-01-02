@@ -33,7 +33,7 @@ function RichText({ text, mine }) {
           chat?.closePanel();
           navigate(part.slice(window.location.origin.length));
         }}
-        className={`underline underline-offset-2 ${mine ? "text-white" : "text-green-700"}`}
+        className={`underline underline-offset-2 ${mine ? "text-snow" : "text-green-800"}`}
       >
         {part}
       </a>
@@ -56,15 +56,15 @@ function SharedPostCard({ post }) {
       type="button"
       onClick={open}
       aria-label={`Open shared post: ${post.title}`}
-      className="block w-64 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-sm transition hover:shadow-md active:scale-[0.98]"
+      className="block w-64 max-w-full overflow-hidden rounded-xl border border-[color:var(--rule)] bg-[var(--sheet)] text-left transition-colors hover:border-green-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
     >
       {post.image && <img src={post.image} alt="" className="h-32 w-full object-cover" />}
-      <span className="block border-l-4 border-green-500 px-3 py-2.5">
-        <span className="block truncate text-xs font-medium text-green-700">#{post.forum?.name}</span>
-        <span className="mt-0.5 block text-[15px] font-semibold leading-snug text-gray-900 line-clamp-2">{post.title}</span>
-        {post.excerpt && <span className="mt-1 block text-xs text-gray-500 line-clamp-2">{post.excerpt}</span>}
+      <span className="block px-3.5 py-3">
+        <span className="block truncate text-xs font-medium text-green-700">{post.forum?.name}</span>
+        <span className="mt-0.5 block font-display font-semibold leading-snug text-gray-900 line-clamp-2">{post.title}</span>
+        {post.excerpt && <span className="mt-1 block text-sm text-gray-600 line-clamp-2">{post.excerpt}</span>}
         <span className="mt-2 flex items-center justify-between gap-2 text-xs">
-          <span className="truncate text-gray-400">by {post.author?.name}</span>
+          <span className="truncate text-gray-600">by {post.author?.name}</span>
           <span className="shrink-0 font-semibold text-green-700">View post</span>
         </span>
       </span>
@@ -74,7 +74,7 @@ function SharedPostCard({ post }) {
 
 function TypingBubble({ label }) {
   return (
-    <div role="status" aria-label={label} className="ml-10 mt-3 flex w-fit gap-1 rounded-2xl bg-white px-4 py-3.5 shadow-sm">
+    <div role="status" aria-label={label} className="ml-10 mt-3 flex w-fit gap-1 rounded-2xl border border-[color:var(--rule)] bg-[var(--sheet)] px-4 py-3.5">
       {[0, 150, 300].map((delay) => (
         <span key={delay} style={{ animationDelay: `${delay}ms` }} className="h-2 w-2 animate-bounce rounded-full bg-gray-400" />
       ))}
@@ -112,13 +112,13 @@ export default function MessageList({ messages, me, membersById, isGroup, typing
         return (
           <div key={m._id}>
             {newDay && (
-              <p className="py-4 text-center text-xs font-medium text-gray-500">{dayLabel(at)}</p>
+              <p className="py-4 text-center font-display text-sm font-semibold text-gray-600">{dayLabel(at)}</p>
             )}
             <div className={`flex items-end gap-2 ${mine ? "justify-end" : ""} ${first && !newDay ? "mt-3" : "mt-0.5"}`}>
               {!mine && (last ? <Avatar src={avatarFor(sender)} size="h-8 w-8" /> : <span className="w-8 shrink-0" />)}
               <div className={`flex min-w-0 max-w-[78%] flex-col gap-1 ${m.attachments?.length ? "w-full" : ""} ${mine ? "items-end" : "items-start"}`}>
                 {isGroup && !mine && first && (
-                  <p className="ml-3 text-xs font-medium text-gray-500">{nameOf(sender)}</p>
+                  <p className="ml-3 text-xs font-medium text-gray-600">{nameOf(sender)}</p>
                 )}
                 {!m.deleted && m.attachments?.length > 0 && <MessageAttachments attachments={m.attachments} />}
                 {(m.deleted || text) && (
@@ -128,13 +128,13 @@ export default function MessageList({ messages, me, membersById, isGroup, typing
                     onClick={() => !window.getSelection()?.toString() && setOpenId(open ? null : m._id)}
                     className={`max-w-full select-text whitespace-pre-wrap text-left [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
                       m.deleted
-                        ? "rounded-2xl border border-dashed border-gray-300 px-3.5 py-2 text-sm italic text-gray-400"
+                        ? "rounded-2xl border border-dashed border-[color:var(--rule-strong)] px-3.5 py-2 text-sm italic text-gray-500"
                         : bigEmoji
                           ? "rounded-2xl px-1 text-4xl leading-tight"
                           : `rounded-[20px] px-3.5 py-2 text-[15px] leading-snug ${
                               mine
-                                ? `bg-green-600 text-white ${last ? "rounded-br-md" : ""}`
-                                : `bg-white text-gray-900 shadow-sm ${last ? "rounded-bl-md" : ""}`
+                                ? `bg-green-700 text-snow ${last ? "rounded-br-md" : ""}`
+                                : `border border-[color:var(--rule)] bg-[var(--sheet)] text-gray-900 ${last ? "rounded-bl-md" : ""}`
                             }`
                     }`}
                   >
@@ -143,7 +143,7 @@ export default function MessageList({ messages, me, membersById, isGroup, typing
                 )}
                 {!m.deleted && m.shared_post && <SharedPostCard post={m.shared_post} />}
                 {(last || open || (mine && !m.deleted && !text)) && (
-                  <p className="flex items-center gap-3 px-1.5 text-[11px] text-gray-400">
+                  <p className="flex items-center gap-3 px-1.5 text-xs text-gray-500">
                     <time dateTime={m.created_at}>{format(at, "h:mm a")}</time>
                     {/* A post, photo or file without text has no bubble to tap, so its Delete always shows. */}
                     {mine && !m.deleted && (open || !text) && (

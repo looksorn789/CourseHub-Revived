@@ -12,15 +12,27 @@
       },
       {
         "q": "How do I set up or edit my profile?",
-        "a": "Right after signing up you'll walk through a short profile setup. Later, open Settings (or Edit on your own profile) to change your name, bio, school, major, graduation date, interests and avatar."
+        "a": "Right after signing up you'll walk through a short profile setup. Later, open your profile and press Edit profile to change your name, bio, school, major, graduation date, interests and avatar."
       },
       {
         "q": "I forgot my password.",
         "a": "On the Sign In page choose “Forgot your password?”, enter your email, and follow the link we send you to set a new one."
       },
       {
+        "q": "How do I change my password while signed in?",
+        "a": "Open Settings and press Reset password. We email you a link; open it to choose a new password."
+      },
+      {
         "q": "What can CourseAi do?",
-        "a": "CourseAi answers questions about CourseHub, finds channels, posts and people, and helps you study. It can only see what you can see, and it can't see chat messages or change anything. Your chat with it is deleted after a day without use, or when you press Clear chat."
+        "a": "CourseAi answers questions about CourseHub, finds channels, posts and people, and helps you study. It can only see what you can see, and it can't see chat messages or change anything."
+      },
+      {
+        "q": "Can I go back to an earlier CourseAi chat?",
+        "a": "Yes. On the CourseAi page your chats are listed on the left; on a phone, press Your chats. Choose one to carry on where you left off, or press New chat to start another task. Only you can see them. A chat is deleted after 30 days without use, and you can delete one or all of them yourself at any time. Your 30 most recent chats are kept."
+      },
+      {
+        "q": "What is lesson mode?",
+        "a": "Press the graduation cap at the top of any page to turn it on or off. It starts on Home. A small chat stays at the bottom with lessons that suit the page you're on, and you can ask CourseAi a question there too. A lesson walks you through the real page and never saves or sends anything. Lessons are free and don't use your AI credits; questions do. The CourseAi page is closed until you turn lesson mode off."
       },
       {
         "q": "Can CourseAi show me how to do something?",
@@ -41,27 +53,27 @@
     "items": [
       {
         "q": "What is a channel and how do I join one?",
-        "a": "A channel is a space for a course or topic. Find channels on Explore or under Suggested Channels on your dashboard, then press Join. Channels you join appear under My Channels in the sidebar."
+        "a": "A channel is a space for a course or topic. Search for one on Explore, or look under Channels to join beside your Home feed, then press Join. Channels you join appear under My Channels in the sidebar."
       },
       {
         "q": "How do I create a channel?",
-        "a": "Press Create Channel in the sidebar, add a name, description and category, and optionally an icon and banner. You become the channel's owner."
+        "a": "Press the + next to My Channels in the sidebar, add a name, description and category, and optionally an icon and banner. You become the channel's owner."
       },
       {
         "q": "Who can edit a channel?",
-        "a": "Only the channel's owner. Owners see an Edit Channel button on the channel page to change its name, description, category, rules, icon and banner."
+        "a": "Only the channel's owner. Owners see an Edit button on the channel page to change its name, description, category, rules, icon and banner."
       },
       {
         "q": "What does pinning a channel do?",
-        "a": "Press Pin on a channel page to keep it on your dashboard under Pinned Channels for quick access. Press Pinned again to unpin it."
+        "a": "Press Pin on a channel page to keep it under Pinned beside your Home feed. Press it again to unpin."
       },
       {
         "q": "How do I leave a channel?",
-        "a": "Press the Joined button on the channel page or its Explore card. Owners can't leave their own channel."
+        "a": "Press the Joined button on the channel page or in Explore, then choose Leave channel. Owners can't leave their own channel."
       },
       {
         "q": "How do I delete a channel?",
-        "a": "Only its owner can. Open the channel, choose Edit Channel, then Delete. This removes every post, comment and photo in it and can't be undone."
+        "a": "Only its owner can. Open the channel, press Edit, then Delete. This removes every post, comment and photo in it and can't be undone."
       }
     ]
   },
@@ -70,7 +82,7 @@
     "items": [
       {
         "q": "How do I write a post?",
-        "a": "Open a channel and press Post. Pick Question or Discussion, add a title and your text, and optionally up to 4 photos and some tags."
+        "a": "Press the writing line at the top of Home and choose a channel, or open a channel and press Post. Every post belongs to a channel, so join one first. Pick Question or Discussion, add a title and your text, and optionally up to 4 photos and some tags. A preview shows how it will look. If you close it early, your words are kept until you sign out or close the tab."
       },
       {
         "q": "Can I edit or delete my post?",
@@ -79,6 +91,10 @@
       {
         "q": "How do tags work?",
         "a": "Click any tag to see every post with that tag across all channels. Popular Tags on your dashboard shows the most used ones."
+      },
+      {
+        "q": "How do I like a comment?",
+        "a": "Open the post and press the heart under the comment. Press it again to take your like back."
       },
       {
         "q": "What shows up in my Home feed?",
@@ -95,7 +111,7 @@
       },
       {
         "q": "How do I message someone?",
-        "a": "Use the chat bubble at the bottom right for quick chats, or the message icon at the top for the full Messages page. You can also press Message on someone's profile. Pick two or more people to start a group chat."
+        "a": "Press the message icon at the top for quick chats (the Messages tab on phones). The arrows in that panel open the full Messages page. You can also press Message on someone's profile. Pick two or more people to start a group chat."
       },
       {
         "q": "Who can read my messages?",
@@ -128,8 +144,20 @@
         "a": "Yes. Under Privacy in Settings, choose whether everyone, only friends or only you can see your bio, education, interests and number of friends. You can also turn off showing up in search. Your email and GPA are never shown to anyone else."
       },
       {
+        "q": "How do I report a post?",
+        "a": "Open the ••• menu on the post, choose Report, pick a reason and send it. We get the post by email and look at it. The author isn't told who reported it."
+      },
+      {
+        "q": "How do I block someone?",
+        "a": "Open the ••• menu on one of their posts and choose Block User, or open the ••• menu on their profile and choose Block. You won't see each other's posts, comments or profiles, you can't message each other, and you're no longer friends. You both stay in group chats you share. They aren't told."
+      },
+      {
+        "q": "How do I unblock someone?",
+        "a": "Open Settings and find Blocked people, then press Unblock. You won't be friends again automatically."
+      },
+      {
         "q": "How do I delete my account?",
-        "a": "Go to Settings and choose Delete Account. This can't be undone."
+        "a": "Go to Settings and choose Delete account. This can't be undone."
       },
       {
         "q": "Is CourseHub free?",

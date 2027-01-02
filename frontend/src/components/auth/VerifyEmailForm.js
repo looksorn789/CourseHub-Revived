@@ -1,16 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
 import {
   resendVerification,
   saveSession,
   signin,
   verifyEmailCode,
 } from "../../services/authService";
-import Button from "../ui/Button";
-import CustomLoader from "../ui/CustomLoader";
-import Input from "../ui/Input";
-import Label from "../ui/Label";
+import { FormError, SubmitButton, TextButton } from "./AuthParts";
 
 /**
  * Enter the emailed code, then get signed in. PrivateRoute sends accounts
@@ -102,76 +98,44 @@ function VerifyEmailForm({ email, password, onSignInFailed }) {
   };
 
   return (
-    <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-      <div className="rounded-2xl bg-white shadow-xl p-8 space-y-6">
-        <p className="text-center text-sm text-gray-600 mb-4">
-          We&apos;ve sent a verification code to {email}. Please enter it below.
-        </p>
-        {error && (
-          <p role="alert" className="text-center text-sm text-red-500">
-            {error}
-          </p>
-        )}
-        <div className="space-y-1">
-          <Label
-            htmlFor="verification-code"
-            className="block text-sm font-medium text-gray-700"
-          >
-            Verification Code
-          </Label>
-          <div
-            className="flex justify-between mt-1"
-            onPaste={handleVerificationCodePaste}
-          >
-            {verificationCode.map((digit, index) => (
-              <Input
-                key={index}
-                ref={(el) => {
-                  verificationInputRefs.current[index] = el;
-                }}
-                type="text"
-                inputMode="numeric"
-                maxLength={1}
-                value={digit}
-                onChange={(e) =>
-                  handleVerificationCodeChange(index, e.target.value)
-                }
-                className="w-12 h-12 text-center text-2xl border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
-              />
-            ))}
+    <form className="space-y-7" onSubmit={handleSubmit}>
+      <p className="text-gray-700">
+        We&apos;ve sent a 6-digit code to <strong className="break-all">{email}</strong>.
+      </p>
+      <div
+        role="group"
+        aria-label="Verification code"
+        className="flex gap-3"
+        onPaste={handleVerificationCodePaste}
+      >
+        {verificationCode.map((digit, index) => (
+          <div key={index} className="ink-field min-w-0 flex-1">
+            <input
+              ref={(el) => {
+                verificationInputRefs.current[index] = el;
+              }}
+              type="text"
+              inputMode="numeric"
+              autoComplete={index === 0 ? "one-time-code" : "off"}
+              aria-label={`Digit ${index + 1}`}
+              maxLength={1}
+              value={digit}
+              onChange={(e) => handleVerificationCodeChange(index, e.target.value)}
+              className="text-center font-display !text-2xl"
+            />
           </div>
-        </div>
-        <div className="text-center text-sm text-gray-600" aria-live="polite">
-          {notice || "Didn't get it? Check your spam folder."}{" "}
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={isLoading || isResending}
-            className="font-medium text-green-600 hover:text-green-500 disabled:opacity-50"
-          >
-            {isResending ? "Sending..." : "Send a new code"}
-          </button>
-        </div>
+        ))}
       </div>
-      <div>
-        <Button
-          type="submit"
-          disabled={isLoading || isResending}
-          className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200"
-        >
-          {isLoading ? (
-            <>
-              <CustomLoader />
-              <span className="ml-2">Verifying...</span>
-            </>
-          ) : (
-            <>
-              Verify Email
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </>
-          )}
-        </Button>
-      </div>
+      <FormError>{error}</FormError>
+      <SubmitButton busy={isLoading} busyText="Verifying..." disabled={isResending}>
+        Verify email
+      </SubmitButton>
+      <p className="text-center text-sm text-gray-600" aria-live="polite">
+        {notice || "Didn't get it? Check your spam folder."}{" "}
+        <TextButton onClick={handleResend} disabled={isLoading || isResending}>
+          {isResending ? "Sending..." : "Send a new code"}
+        </TextButton>
+      </p>
     </form>
   );
 }

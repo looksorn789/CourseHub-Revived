@@ -1,11 +1,11 @@
 {
-  "neverPress": ["channel-create", "channel-join", "post-create", "friend-add", "profile-save", "channel-leave", "channel-pin", "channel-save", "comment-send", "post-react", "post-save", "post-delete", "share-copy", "share-chat", "request-accept", "friend-remove", "avatar-use", "nav-dark-mode", "notifications-mute"],
+  "neverPress": ["channel-create", "channel-join", "post-create", "friend-add", "profile-save", "channel-leave", "channel-pin", "channel-save", "comment-send", "post-react", "post-save", "post-delete", "post-report", "post-block", "share-copy", "share-chat", "request-accept", "friend-remove", "avatar-use", "nav-dark-mode", "notifications-mute"],
   "guides": {
     "create_channel": {
       "title": "Create a channel",
       "steps": [
         {"press": "nav-explore", "smallScreen": true, "say": "On this screen size, the button is on Explore, so let's go there."},
-        {"press": "channel-new", "say": "Press Create Channel to open the form."},
+        {"press": "channel-new", "say": "Press the + next to My Channels to open the form."},
         {"type": "channel-name", "text": "Biology Study Group", "say": "Give your channel a clear name, so classmates can find it."},
         {"type": "channel-description", "text": "Share notes and help each other study.", "say": "Then describe what people will talk about there."},
         {"press": "channel-next", "say": "Press Next to continue."},
@@ -20,7 +20,7 @@
       "title": "Find and join a channel",
       "steps": [
         {"press": "nav-explore", "say": "Open Explore to see all the public channels."},
-        {"point": "channel-card", "say": "Each card is a channel. Press one to look inside first."},
+        {"point": "channel-card", "say": "Each row is a channel. Press one to look inside first."},
         {"point": "channel-join", "optional": true, "say": "Press Join to become a member. I'll leave that to you."}
       ]
     },
@@ -40,9 +40,8 @@
       "title": "Find friends",
       "steps": [
         {"press": "nav-friends", "say": "Open the Friends page."},
-        {"press": "friends-find", "say": "Then open the Find Friends tab."},
         {"point": "friends-search", "say": "Type someone's name or username here."},
-        {"point": "friend-add", "optional": true, "say": "Press Add to send a friend request. I'll leave that to you."}
+        {"point": "friend-add", "optional": true, "say": "Press Add friend to send a friend request. I'll leave that to you."}
       ]
     },
     "send_message": {
@@ -66,10 +65,10 @@
     "edit_profile": {
       "title": "Edit your profile",
       "steps": [
-        {"press": "nav-settings", "say": "Open Settings."},
-        {"press": "profile-edit", "say": "Press Edit Profile to unlock the form."},
+        {"press": "nav-profile", "say": "Open your profile. You edit it right there."},
+        {"press": "profile-edit", "missing": "Your profile is already open for editing. Change what you like and press Save.", "say": "Press Edit profile."},
         {"point": "profile-bio", "say": "Now you can change your details, such as your bio."},
-        {"point": "profile-save", "say": "Press Save when you're done. The form is open, so go ahead."}
+        {"point": "profile-save", "say": "Press Save when you're done. It's open now, so go ahead."}
       ]
     },
     "edit_post": {
@@ -105,6 +104,22 @@
       "steps": [
         {"press": "nav-home", "say": "Let's pick a post from Home."},
         {"point": "post-react", "missing": "Your Home feed has no posts yet. Join a channel first, then try this again.", "say": "Press React to leave a heart. With a mouse, rest on it to choose another emoji. On a touch screen, one tap shows them all. I'll leave that to you."}
+      ]
+    },
+    "report_post": {
+      "title": "Report a post",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"press": "post-menu", "missing": "Your Home feed has no posts by other people yet. Join a channel first, then try this again.", "say": "Press the three dots on the post."},
+        {"point": "post-report", "say": "Press Report, pick a reason and send it. I'll leave that to you."}
+      ]
+    },
+    "block_someone": {
+      "title": "Block someone",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"press": "post-menu", "missing": "Your Home feed has no posts by other people yet. Join a channel first, then try this again.", "say": "Press the three dots on the post."},
+        {"point": "post-block", "say": "Press Block User. It asks you to confirm first, and you can unblock them in Settings. I'll leave that to you."}
       ]
     },
     "save_post": {
@@ -153,15 +168,15 @@
       "title": "Leave a channel",
       "steps": [
         {"press": "nav-explore", "say": "Open Explore."},
-        {"point": "channel-leave", "missing": "You haven't joined a channel that you could leave. Owners can't leave their own channel.", "say": "A channel you've joined has a Joined button. Press it to leave. I'll leave that to you."}
+        {"point": "channel-leave", "missing": "You haven't joined a channel that you could leave. Owners can't leave their own channel.", "say": "A channel you've joined has a Joined button. Press it, then choose Leave channel. I'll leave that to you."}
       ]
     },
     "edit_channel": {
       "title": "Edit your channel or its images",
       "steps": [
         {"press": "nav-explore", "say": "Open Explore."},
-        {"press": "channel-own", "missing": "You don't own a channel yet. You can create one with Create Channel.", "say": "Your own channels have an Owner badge. I'll open one."},
-        {"press": "channel-edit", "say": "Press Edit Channel."},
+        {"press": "channel-own", "missing": "You don't own a channel yet. You can create one with the + next to My Channels.", "say": "Your own channels say \"You own this\". I'll open one."},
+        {"press": "channel-edit", "say": "Press Edit."},
         {"point": "channel-edit-name", "say": "Change the name here. The description, category, rules and images are below."},
         {"point": "channel-save", "say": "Save changes updates the channel for everyone, so I'll stop here. The form is open, so go ahead."}
       ]
@@ -170,24 +185,25 @@
       "title": "Answer friend requests",
       "steps": [
         {"press": "nav-friends", "say": "Open the Friends page."},
-        {"press": "friends-requests", "say": "Open the Requests tab. It lists the requests you've received and sent."},
-        {"point": "request-accept", "optional": true, "say": "Press the check mark to accept, or the X to decline. I'll leave that to you."}
+        {"point": "request-accept", "missing": "Nobody is waiting for your answer right now. New requests show up at the top of this page.", "say": "Requests are at the top. Press Accept or Decline next to the person. I'll leave that to you."}
       ]
     },
     "remove_friend": {
       "title": "Remove a friend",
       "steps": [
         {"press": "nav-friends", "say": "Open the Friends page."},
-        {"point": "friend-remove", "missing": "You don't have any friends on CourseHub yet, so there's no one to remove.", "say": "Press this next to a friend to remove them. It happens right away, so I'll leave that to you."}
+        {"press": "friend-menu", "missing": "You don't have any friends on CourseHub yet, so there's no one to remove.", "say": "Press the three dots next to a friend."},
+        {"point": "friend-remove", "say": "Choose Remove friend. It happens right away, so I'll leave that to you."}
       ]
     },
     "change_avatar": {
       "title": "Change your avatar",
       "steps": [
-        {"press": "nav-settings", "say": "Open Settings."},
+        {"press": "nav-profile", "say": "Open your profile."},
+        {"press": "profile-edit", "missing": "Your profile is already open for editing. Press your picture to change it.", "say": "Press Edit profile."},
         {"press": "avatar-open", "say": "Press your picture to choose a new one."},
         {"press": "avatar-shuffle", "say": "Pick a style and a face, or let Surprise me choose one."},
-        {"point": "avatar-use", "say": "Press Use this avatar when you like it, and then save it on the Settings page. I'll leave that to you."}
+        {"point": "avatar-use", "say": "Press Use this avatar when you like it, and then press Save on your profile. I'll leave that to you."}
       ]
     },
     "dark_mode": {
@@ -201,6 +217,12 @@
       "steps": [
         {"press": "notifications-open", "say": "Press the bell. Friend requests and unread messages show up here."},
         {"point": "notifications-mute", "say": "This switch hides the number on the bell. I'll leave that to you."}
+      ]
+    },
+    "lesson_mode": {
+      "title": "Turn on lesson mode",
+      "steps": [
+        {"point": "lesson-mode", "say": "Press the graduation cap at the top. A small chat with suggested lessons opens at the bottom of every page. I'll leave that to you."}
       ]
     },
     "help_center": {

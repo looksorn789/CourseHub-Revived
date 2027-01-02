@@ -12,6 +12,7 @@ from bson import ObjectId
 from flask import current_app
 
 from routes.search import visible_forums_query
+from utils.blocks import blocked_ids, hide_blocked
 from utils.privacy import friend_ids, people_search_query, person
 
 MAX_RESULT = 12_000  # characters of one result sent to the model
@@ -125,10 +126,11 @@ def _authors(db, user_ids) -> dict:
     return names
 
 
-def _posts(db, channels, query, limit) -> list:
-    """Newest matching posts within `channels`, shortened."""
+def _posts(db, user_id, channels, query, limit) -> list:
+    """Newest matching posts within `channels`, shortened. None by anyone blocked."""
+    allowed = {"forum_id": {"$in": list(channels)}, "user_id": hide_blocked(db, user_id)}
     found = list(
-        db["posts"].find({"$and": [{"forum_id": {"$in": list(channels)}}, query]}).sort("_id", -1).limit(limit)
+        db["posts"].find({"$and": [allowed, query]}).sort("_id", -1).limit(limit)
     )
     authors = _authors(db, {p["user_id"] for p in found})
     return [{
@@ -149,7 +151,7 @@ def _search_coursehub(db, user_id, query):
     pattern = {"$regex": re.escape(query), "$options": "i"}
     friends = friend_ids(db, user_id)
     people = []
-    for user in db["users"].find(people_search_query(query, user_id, friends)).limit(5):
+    for user in db["users"].find(people_search_query(query, user_id, friends, blocked_ids(db, user_id))).limit(5):
         shown = person(user, user_id, friends)
         shown["profile"].pop("avatar_config", None)
         shown["profile"]["bio"] = (shown["profile"].get("bio") or "")[:200]
@@ -161,7 +163,7 @@ def _search_coursehub(db, user_id, query):
     return {
         "people": people,
         "channels": [_channel_summary(c) for c in channels],
-        "posts": _posts(db, _channels(db, user_id), posts, 5),
+        "posts": _posts(db, user_id, _channels(db, user_id), posts, 5),
     }
 
 
@@ -178,14 +180,14 @@ def _read_channel(db, user_id, channel):
     return {
         **_channel_summary(info),
         "rules": (info.get("rules") or "")[:1000],
-        "newest_posts": _posts(db, found, {}, 10),
+        "newest_posts": _posts(db, user_id, found, {}, 10),
     }
 
 
 def _find_post(db, user_id, post_id):
     if not ObjectId.is_valid(post_id):
         return None
-    return next(iter(_posts(db, _channels(db, user_id), {"_id": ObjectId(post_id)}, 1)), None)
+    return next(iter(_posts(db, user_id, _channels(db, user_id), {"_id": ObjectId(post_id)}, 1)), None)
 
 
 def _read_post(db, user_id, post_id):
@@ -195,7 +197,8 @@ def _read_post(db, user_id, post_id):
     full = db["posts"].find_one({"_id": ObjectId(post_id)}, {"content": 1}) or {}
     comments = list(
         db["threads"].find(
-            {"post_id": ObjectId(post_id), "status": "active"}, {"user_id": 1, "content": 1}
+            {"post_id": ObjectId(post_id), "status": "active", "user_id": hide_blocked(db, user_id)},
+            {"user_id": 1, "content": 1},
         ).sort("_id", 1).limit(20)
     )
     authors = _authors(db, {c["user_id"] for c in comments})
@@ -215,7 +218,9 @@ def _page(db, user_id, page, target):
         channel = next(iter(_channels(db, user_id, {"slug": target}).values()), None)
         found = channel and (f"Open {channel['name']}", f"/channel/{channel['slug']}")
     elif page == "profile":
-        user = db["users"].find_one({"username": target, "profile_completed": True}, {"username": 1})
+        user = db["users"].find_one(
+            {"username": target, "profile_completed": True, "_id": hide_blocked(db, user_id)}, {"username": 1}
+        )
         found = user and (f"Open @{user['username']}", f"/profile/{user['username']}")
     elif page == "post":
         post = _find_post(db, user_id, target)

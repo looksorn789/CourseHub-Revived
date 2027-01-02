@@ -12,6 +12,7 @@ from flask_socketio import SocketIO, emit, join_room, leave_room
 
 from models.chat import Chat
 from utils.auth_security import is_session_ended
+from utils.blocks import is_chat_blocked
 from utils.helpers import get_user_id
 
 socketio = SocketIO()
@@ -88,8 +89,11 @@ def on_join(data):
     conversation_id = (data or {}).get("conversation_id")
     if not client or not conversation_id:
         return {"ok": False}
-    if not Chat(current_app.db).get_for_member(conversation_id, client["user_id"]):
+    conversation = Chat(current_app.db).get_for_member(conversation_id, client["user_id"])
+    if not conversation:
         return {"ok": False, "error": "Not a participant"}
+    if is_chat_blocked(current_app.db, conversation, client["user_id"]):
+        return {"ok": False, "error": "Blocked"}
     join_room(conversation_room(conversation_id))
     return {"ok": True}
 

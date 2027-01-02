@@ -19,6 +19,7 @@ PUBLIC_ROUTES = {
     ("POST", "/api/auth/resend-verification"),
     ("POST", "/api/auth/request-reset-password"),
     ("POST", "/api/auth/reset-password/<token>"),
+    ("GET", "/api/health"),  # an empty answer
     ("GET", "/api/forums/"),
     ("GET", "/api/forums/<forum_identifier>"),
     ("GET", "/api/posts/forum/<forum_id>"),
@@ -57,6 +58,10 @@ def test_supabase_tokens_work(client, users):
     assert profile_status(client, make_token(key=SUPABASE_EC_KEY, algorithm="ES256")) == 200
 
 
+def test_new_tokens_work_when_our_clock_is_slow(client, users):
+    assert profile_status(client, make_token(iat=int(time.time()) + 10)) == 200
+
+
 def public_key_pem():
     return SUPABASE_EC_KEY.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
@@ -81,13 +86,14 @@ def forged_with_public_key():
         forged_with_public_key,
         lambda: make_token(key="", algorithm="none"),
         lambda: make_token(key=os.environ["SUPABASE_JWT_SECRET"], algorithm="HS512"),
-        lambda: make_token(exp=int(time.time()) - 5),
+        lambda: make_token(exp=int(time.time()) - 60),
+        lambda: make_token(iat=int(time.time()) + 120),
         lambda: make_token(aud="anon"),
         lambda: make_token(iss="https://evil.example/auth/v1"),
         lambda: "not-a-token",
     ],
     ids=["wrong secret", "wrong EC key", "public key as secret", "unsigned", "other algorithm",
-         "expired", "wrong audience", "wrong issuer", "garbage"],
+         "expired", "from the future", "wrong audience", "wrong issuer", "garbage"],
 )
 def test_bad_tokens_are_refused(client, users, make):
     assert profile_status(client, make()) in (401, 422)

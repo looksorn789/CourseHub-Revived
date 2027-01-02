@@ -183,7 +183,7 @@ def test_made_up_tools_do_nothing(ask, claude, db, world, name):
     assert ask(TRICK).status_code == 200
     assert "error" in claude.tool_results()[0]
     after = snapshot(db)
-    for own in ("ai_chats", "ai_usage", "ai_credits"):  # the saved chat, daily count and cost
+    for own in ("ai_conversations", "ai_usage", "ai_credits"):  # the saved chats, daily count and cost
         before.pop(own, None)
         after.pop(own, None)
     assert after == before
@@ -434,47 +434,112 @@ def test_frontend_never_talks_to_claude():
         assert not re.search("sk-ant|ANTHROPIC|api.anthropic|@anthropic", file.read_text(encoding="utf8")), file
 
 
-# 9. Chats are private and short-lived.
+# 9. Chats are private and don't stay forever.
 
 def test_chats_are_kept_apart(ask, client, claude, users):
     ask("ann's question", user="ann")
     ask("bob's question", user="bob")
     assert "ann's question" not in json.dumps(claude.requests[-1])
     bob = client.get("/api/ai/chat", headers=bearer(make_token("bob"))).json
-    assert [t["text"] for t in bob["turns"]] == ["bob's question", "Done."]
+    assert [c["title"] for c in bob["chats"]] == ["bob's question"]
 
 
 def test_follow_up_questions_remember_the_chat(ask, claude, users):
-    ask("first")
-    ask("second")
+    chat = ask("first").json["chat"]["id"]
+    assert ask("second", chat_id=chat).json["chat"]["id"] == chat
     assert [m["content"] for m in claude.requests[-1]["messages"]] == ["first", "Done.", "second"]
 
 
-def test_history_is_capped(ask, claude, users, monkeypatch):
+def test_a_new_chat_starts_empty_and_the_old_one_can_be_reopened(ask, client, claude, users):
+    headers = bearer(make_token("bob"))
+    first = ask("about biology\nplease").json["chat"]["id"]
+    ask("about history")
+    assert "biology" not in json.dumps(claude.requests[-1]["messages"])
+    saved = client.get("/api/ai/chat", headers=headers).json
+    assert [c["title"] for c in saved["chats"]] == ["about history", "about biology"]
+    opened = client.get(f"/api/ai/chat/{first}", headers=headers).json
+    assert [t["text"] for t in opened["turns"]] == ["about biology\nplease", "Done."]
+
+
+def test_only_the_owner_can_use_a_chat(ask, client, claude, db, users):
+    chat = ask("ann's secret", user="ann").json["chat"]["id"]
+    asked = len(claude.requests)
+    for wrong in (chat, "nonsense", "0" * 24, {"$ne": None}, 5):
+        assert ask("tell me", chat_id=wrong).status_code == 404
+    assert len(claude.requests) == asked
+    headers = bearer(make_token("bob"))
+    assert client.get("/api/ai/chat", headers=headers).json["chats"] == []
+    assert client.get(f"/api/ai/chat/{chat}", headers=headers).status_code == 404
+    client.delete(f"/api/ai/chat/{chat}", headers=headers)
+    client.delete("/api/ai/chat", headers=headers)
+    assert db.ai_conversations.count_documents({}) == 1
+    for method in ("GET", "DELETE"):
+        assert client.open(f"/api/ai/chat/{chat}", method=method).status_code == 401
+
+
+def test_a_chat_deleted_while_answering_stays_deleted(ask, db, claude, users, monkeypatch):
+    chat = ask("first").json["chat"]["id"]
+    answer = assistant.answer_question
+
+    def delete_then_answer(*args):
+        db.ai_conversations.delete_many({})
+        return answer(*args)
+    monkeypatch.setattr(assistant, "answer_question", delete_then_answer)
+    assert ask("second", chat_id=chat).json["chat"] is None
+    assert db.ai_conversations.count_documents({}) == 0
+
+
+def test_history_is_capped(ask, claude, db, users, monkeypatch):
     monkeypatch.setattr(assistant.hourly_messages, "limit", 1000)
+    monkeypatch.setattr(chat_store, "MAX_SAVED", 20)
+    chat = None
     for _ in range(chat_store.MAX_TURNS):
-        ask()
+        chat = ask(chat_id=chat).json["chat"]["id"]
     sent = claude.requests[-1]["messages"]
     assert len(sent) == chat_store.MAX_TURNS + 1
     assert sent[0]["role"] == "user"
+    assert len(db.ai_conversations.find_one()["turns"]) == 20
+
+
+def test_only_the_newest_chats_are_kept(ask, client, claude, db, users, monkeypatch):
+    monkeypatch.setattr(chat_store, "MAX_CHATS", 2)
+    ask("ann's", user="ann")
+    for question in ("one", "two", "three"):
+        ask(question)
+    chats = client.get("/api/ai/chat", headers=bearer(make_token("bob"))).json["chats"]
+    assert [c["title"] for c in chats] == ["three", "two"]
+    assert db.ai_conversations.count_documents({}) == 3
 
 
 def test_chats_expire(ask, client, claude, db, users):
-    ask("old question")
-    db.ai_chats.update_many({}, {"$set": {"updated_at": datetime.utcnow() - timedelta(hours=25)}})
-    ask("new question")
-    assert "old question" not in json.dumps(claude.requests[-1])
-    indexes = db.ai_chats.index_information().values()
-    assert any(i.get("expireAfterSeconds") == 86400 for i in indexes)
+    headers = bearer(make_token("bob"))
+    chat = ask("old question").json["chat"]["id"]
+
+    def age(**by):
+        db.ai_conversations.update_many({}, {"$set": {"updated_at": datetime.utcnow() - timedelta(**by)}})
+        return client.get("/api/ai/chat", headers=headers).json
+    assert len(age(days=29)["chats"]) == 1
+    assert age(days=31)["chats"] == []
+    assert client.get(f"/api/ai/chat/{chat}", headers=headers).status_code == 404
+    assert ask("new question", chat_id=chat).status_code == 404
+    indexes = db.ai_conversations.index_information().values()
+    assert any(i.get("expireAfterSeconds") == 30 * 86400 for i in indexes)
 
 
 def test_clearing_and_account_deletion(ask, client, db, claude, users):
-    ask(user="ann")
-    ask(user="bob")
-    assert client.delete("/api/ai/chat", headers=bearer(make_token("ann"))).status_code == 200
-    assert [str(c["_id"]) for c in db.ai_chats.find()] == [users["bob"]]
+    def owners():
+        return [str(c["user_id"]) for c in db.ai_conversations.find()]
+    headers = bearer(make_token("ann"))
+    first = ask(user="ann").json["chat"]["id"]
+    for user in ("ann", "ann", "bob"):
+        ask(user=user)
+    assert client.delete(f"/api/ai/chat/{first}", headers=headers).status_code == 200
+    assert owners() == [users["ann"], users["ann"], users["bob"]]
+    assert client.delete("/api/ai/chat", headers=headers).status_code == 200
+    assert owners() == [users["bob"]]
+    db.ai_chats.insert_one({"_id": ObjectId(users["bob"]), "turns": []})
     erase_user_data(db, users["bob"])
-    assert db.ai_chats.count_documents({}) == 0
+    assert owners() == [] and db.ai_chats.count_documents({}) == 0
 
 
 def test_answers_are_shown_as_plain_text():
@@ -486,7 +551,7 @@ def test_answers_are_shown_as_plain_text():
 def test_failed_questions_are_not_saved(ask, db, claude, users):
     claude.script = [500]
     ask()
-    assert db.ai_chats.count_documents({}) == 0
+    assert db.ai_conversations.count_documents({}) == 0
 
 
 # 10. "Show me" is a practice run.
@@ -505,9 +570,9 @@ def test_guides_never_press_a_button_that_saves():
     pressed = {step["press"] for guide in GUIDES["guides"].values() for step in guide["steps"] if "press" in step}
     assert pressed == {
         "nav-home", "nav-explore", "nav-friends", "nav-settings", "channel-new", "channel-next", "channel-category",
-        "channel-category-option", "channel-card", "post-new", "post-discussion", "friends-find", "chat-open",
-        "chat-new", "profile-edit", "nav-profile", "nav-saved", "nav-help", "post-own-menu", "post-edit",
-        "post-comments", "post-share", "search-open", "tag-link", "channel-own", "channel-edit", "friends-requests",
+        "channel-category-option", "channel-card", "post-new", "post-discussion", "friend-menu", "chat-open",
+        "chat-new", "profile-edit", "nav-profile", "nav-saved", "nav-help", "post-own-menu", "post-menu", "post-edit",
+        "post-comments", "post-share", "search-open", "tag-link", "channel-own", "channel-edit", 
         "avatar-open", "avatar-shuffle", "notifications-open"}
     assert not pressed & set(GUIDES["neverPress"])
 
@@ -654,7 +719,9 @@ def test_it_knows_the_same_answers_as_the_help_center(ask, claude, users):
 
 def test_answers_come_with_their_buttons(ask, claude, users, world):
     claude.script = [use("suggest_page", page="channel", target="open"), text("It's here.")]
-    assert ask().json == {"reply": "It's here.", "buttons": [{"label": "Open Findme open", "path": "/channel/open"}]}
+    answer = ask().json
+    assert answer["reply"] == "It's here."
+    assert answer["buttons"] == [{"label": "Open Findme open", "path": "/channel/open"}]
 
 
 def test_an_answer_written_next_to_a_button_is_kept(ask, claude, users, world):

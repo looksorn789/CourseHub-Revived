@@ -1,4 +1,4 @@
-import { formatDistanceToNowStrict, format, isToday } from "date-fns";
+import { differenceInCalendarDays, format, isToday, isYesterday } from "date-fns";
 import { Users } from "lucide-react";
 import { avatarDataUrl } from "../../utils/avatarUtils";
 
@@ -22,7 +22,10 @@ export const avatarOf = (conv, me) => {
 export const when = (iso) => {
   if (!iso) return "";
   const d = new Date(iso);
-  return isToday(d) ? format(d, "h:mm a") : formatDistanceToNowStrict(d, { addSuffix: true });
+  if (isToday(d)) return format(d, "h:mm a");
+  if (isYesterday(d)) return "Yesterday";
+  if (differenceInCalendarDays(new Date(), d) < 7) return format(d, "EEE");
+  return format(d, d.getFullYear() === new Date().getFullYear() ? "MMM d" : "MMM d, yyyy");
 };
 
 // "Share to chat" used to send this text along with the post card, which says
@@ -46,7 +49,7 @@ export const previewOf = (conv, me) => {
 
 export function Avatar({ src, label, size = "h-10 w-10" }) {
   return src ? (
-    <img src={src} alt="" className={`${size} shrink-0 rounded-full bg-gray-100`} />
+    <img src={src} alt="" className={`${size} shrink-0 rounded-full bg-green-100`} />
   ) : (
     <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700`}>
       {label ? <span className="text-sm font-semibold">{label}</span> : <Users className="h-5 w-5" />}
@@ -60,8 +63,8 @@ export function ConversationAvatar({ conversation, me, size = "h-12 w-12" }) {
   if (people.length < 2) return <Avatar src={avatarOf(conversation, me)} size={size} />;
   return (
     <span className={`relative block shrink-0 ${size}`}>
-      <img src={avatarFor(people[0])} alt="" className="absolute right-0 top-0 h-[68%] w-[68%] rounded-full bg-gray-100" />
-      <img src={avatarFor(people[1])} alt="" className="absolute bottom-0 left-0 h-[68%] w-[68%] rounded-full bg-gray-100 ring-2 ring-white" />
+      <img src={avatarFor(people[0])} alt="" className="absolute right-0 top-0 h-[68%] w-[68%] rounded-full bg-green-100" />
+      <img src={avatarFor(people[1])} alt="" className="absolute bottom-0 left-0 h-[68%] w-[68%] rounded-full bg-green-100 ring-2 ring-[color:var(--desk)]" />
     </span>
   );
 }

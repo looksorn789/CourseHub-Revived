@@ -3,13 +3,14 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Mic, MicOff, Pause, Play, RotateCcw, SkipForward, Sparkles, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useAssistant } from "../../context/AssistantContext";
+import { GLASS } from "./LessonMode";
 import { GUIDES, pointOn } from "../../utils/guideRunner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/Dialog";
 
 const button =
-  "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500";
-const primary = `${button} bg-green-600 text-white hover:bg-green-700`;
-const quiet = `${button} bg-gray-100 text-gray-800 hover:bg-gray-200`;
+  "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500";
+const primary = `${button} bg-green-700 text-snow hover:bg-green-800`;
+const quiet = `${button} border border-[color:var(--rule-strong)] text-green-800 hover:bg-[color:var(--hover)]`;
 
 /** The green cursor, its trail and a ring around what it points at. */
 function Cursor({ target, pressing }) {
@@ -53,7 +54,7 @@ function Cursor({ target, pressing }) {
 function Toggle({ on, onClick, label, children }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label}
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
         on ? "bg-green-100 text-green-800 hover:bg-green-200" : "bg-red-50 text-red-700 hover:bg-red-100"
       }`}>
       {children}
@@ -81,11 +82,8 @@ function VoicePrompt() {
   const open = guide?.phase === "prompt";
   return (
     <Dialog open={open} onOpenChange={(next) => !next && stopGuide()}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-sm gap-0 rounded-2xl border-gray-200 bg-white p-6 text-center">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-green-600 text-white">
-          <Sparkles className="h-6 w-6" />
-        </span>
-        <DialogTitle className="mt-4 text-gray-900">{open ? GUIDES[guide.name].title : ""}</DialogTitle>
+      <DialogContent className="w-[calc(100%-2rem)] max-w-sm gap-0 rounded-2xl border-[color:var(--rule)] bg-[var(--sheet)] p-6 text-center">
+        <DialogTitle className="font-display text-2xl font-semibold tracking-tight text-green-900">{open ? GUIDES[guide.name].title : ""}</DialogTitle>
         <DialogDescription className="mt-2 text-gray-600">Want me to talk you through it while I show you?</DialogDescription>
         <div className="mt-5 flex flex-col gap-2">
           <button type="button" onClick={() => answerPrompt(true)} className={`${primary} h-11 justify-center`}>
@@ -178,7 +176,7 @@ function Dock() {
   const place = atTop
     ? "top-4"
     : onChatPage && !playing
-      ? "bottom-[12.5rem] sm:bottom-28"
+      ? "bottom-[17.5rem] sm:bottom-48 lg:translate-x-32" // over the message box, right of the sidebar
       : "bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] sm:bottom-6";
 
   return createPortal(
@@ -192,13 +190,16 @@ function Dock() {
       <section
         ref={cardRef}
         aria-label="CourseAi"
-        className={`pointer-events-auto fixed inset-x-3 z-[80] mx-auto max-w-lg rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl ${place}`}
+        className={`pointer-events-auto fixed inset-x-3 z-[80] mx-auto max-w-lg rounded-2xl p-4 ${
+          // Inside .dark, buttons use their light-on-dark colors.
+          a.lessonMode ? `dark ${GLASS} [--rule-strong:rgb(255_255_255/0.45)] [&_button]:text-white [&_p]:text-white [&_span]:text-white` : "border border-[color:var(--rule)] bg-[var(--sheet)] shadow-2xl"
+        } ${place}`}
       >
         <div className="flex items-center gap-2">
-          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-green-600 text-white ${a.speaking ? "animate-pulse motion-reduce:animate-none" : ""}`}>
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-green-700 text-snow ${a.speaking ? "animate-pulse motion-reduce:animate-none" : ""}`}>
             <Sparkles className="h-4 w-4" />
           </span>
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900">{title}</p>
+          <p className="min-w-0 flex-1 truncate font-display font-semibold text-gray-900">{title}</p>
           {playing && guide.total && <span className="shrink-0 text-xs text-gray-500">Step {guide.step} of {guide.total}</span>}
           {guide && !playing && (
             <button type="button" aria-label="Close" onClick={stopGuide} className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100">
@@ -232,7 +233,7 @@ function Dock() {
               <button type="button" onClick={() => a.runGuideNow(guide.name)} className={quiet}>
                 <RotateCcw className="h-4 w-4" /> Try again
               </button>
-              {!onChatPage && (
+              {!onChatPage && !a.lessonMode && (
                 <button type="button" onClick={() => { stopGuide(); navigate("/courseai"); }} className={primary}>Back to CourseAi</button>
               )}
             </>
@@ -248,7 +249,7 @@ function Dock() {
           )}
 
           <div className="ml-auto flex items-center gap-2">
-            {a.canListen && (voiceOn && guide?.phase !== "running" ? (
+            {a.canListen && a.enabled && !a.outOfCredits && (voiceOn && guide?.phase !== "running" ? (
               <Toggle on={!a.micMuted} onClick={a.pressMic} label={a.micMuted ? "Unmute your microphone" : "Mute your microphone"}>
                 {a.micMuted ? <MicOff className="h-5 w-5" /> : <Mic className={`h-5 w-5 ${a.listening ? "animate-pulse motion-reduce:animate-none" : ""}`} />}
               </Toggle>

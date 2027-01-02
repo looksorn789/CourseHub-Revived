@@ -48,7 +48,7 @@ export default function SearchOverlay() {
         data-guide="search-open"
         aria-haspopup="dialog"
         onClick={show}
-        className="h-10 w-10 text-green-600 hover:bg-green-100 md:hidden"
+        className="h-10 w-10 text-gray-700 hover:bg-[color:var(--hover)] hover:text-green-800 md:hidden"
       >
         <Search className="h-5 w-5" />
       </Button>

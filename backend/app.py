@@ -19,6 +19,7 @@ from routes.friend_request import friend_request_bp
 from routes.friends import friends_bp
 from routes.search import search_bp
 from routes.messages import messages_bp
+from routes.safety import safety_bp
 from chat_socket import init_realtime, socketio
 from utils.auth_security import is_session_ended
 
@@ -164,8 +165,13 @@ def create_app(config_class=Config):
     app.register_blueprint(search_bp, url_prefix='/api/search')
     app.register_blueprint(messages_bp, url_prefix='/api/messages')
     app.register_blueprint(ai_bp, url_prefix='/api/ai')
+    app.register_blueprint(safety_bp, url_prefix='/api/safety')
     init_realtime(app)
 
+    @app.route("/api/health")
+    def health():
+        """Signed-out pages call this to wake the sleeping free server early."""
+        return "", 204
 
     @app.errorhandler(404)
     def not_found_error(error):  # pylint: disable=unused-argument

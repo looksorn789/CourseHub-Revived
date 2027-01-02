@@ -1,454 +1,274 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { searchUsers } from '../../services/profileService';
-import { avatarDataUrl } from '../../utils/avatarUtils';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Loader2, MessageSquare, MoreHorizontal, Search, UserMinus, X } from "lucide-react";
+import { toast } from "react-toastify";
+import { searchUsers } from "../../services/profileService";
 import {
-  sendFriendRequest,
-  getPendingRequests,
-  getSentRequests,
-  cancelFriendRequest,
   acceptFriendRequest,
+  cancelFriendRequest,
   declineFriendRequest,
   getFriends,
+  getPendingRequests,
+  getSentRequests,
+  sendFriendRequest,
   unfriendUser,
-} from '../../services/friendsService';
-import SearchService from '../../services/searchService';
-import Button from '../ui/Button';
-import Input from '../ui/Input';
-import { openChatWith } from '../../services/chatService';
-import { useChat } from '../../context/ChatContext';
-import UnreadDot from '../chat/UnreadDot';
-import { Avatar, AvatarImage, AvatarFallback } from '../ui/Avatar';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/Tabs';
-import PendingRequestsBadge from './PendingRequestsBadge';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Users, Clock, Search, UserPlus, UserCheck, MessageCircle, UserMinus, Check, X } from 'lucide-react';
-
-// Phones: fills the space between the header and BottomNav, no card.
-// Larger screens: a card that grows with its content but never past the screen.
-// Either way long lists scroll inside it, so the title, tabs and search boxes
-// stay put. The minimum keeps a list usable on short (landscape) screens.
-const FRAME =
-  'flex flex-col overflow-hidden bg-white h-[calc(100dvh-10.6rem)] sm:mx-auto sm:h-auto sm:min-h-[26rem] sm:max-h-[max(26rem,calc(100dvh-8.6rem))] sm:max-w-6xl sm:rounded-3xl sm:shadow-xl';
-const PANEL = 'mt-0 min-h-0 flex-1 flex-col data-[state=active]:flex';
-// "relative" keeps screen-reader-only labels inside the scrolling area.
-const LIST = 'relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-1 py-2 sm:px-3 sm:py-4';
-const TAB =
-  'h-9 rounded-xl px-2 text-sm transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-green-600 data-[state=active]:shadow-sm';
-const PILL = 'h-10 rounded-full px-4 text-sm font-semibold';
+} from "../../services/friendsService";
+import SearchService from "../../services/searchService";
+import { openChatWith } from "../../services/chatService";
+import { useChat } from "../../context/ChatContext";
+import { avatarDataUrl } from "../../utils/avatarUtils";
+import { orThrow, useCachedQuery } from "../../utils/queryCache";
+import UnreadDot from "../chat/UnreadDot";
+import { OUTLINE, SOLID } from "../Profile/FriendButton";
+import BookLoader from "../ui/BookLoader";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/DropdownMenu";
 
 const toPerson = (u) => ({
   id: u._id,
-  name: `${u.profile?.first_name || ''} ${u.profile?.last_name || ''}`.trim() || u.username,
+  name: `${u.profile?.first_name || ""} ${u.profile?.last_name || ""}`.trim() || u.username,
   username: u.username,
   avatar: avatarDataUrl(u.profile?.avatar_config, u.username),
   profile: u.profile,
 });
 
-/** One person, the same in every tab; the buttons go in as children. */
-function PersonRow({ person, onOpen, unread = false, children }) {
+/** One person; the buttons go in as children. `stack` puts them below the name on phones. */
+function PersonRow({ person, unread = false, stack = false, children }) {
+  const { major, school } = person.profile || {};
   return (
-    <motion.div
-      data-person-row
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
-      className="flex shrink-0 items-center gap-3 rounded-2xl px-3 py-3 hover:bg-gray-50"
-    >
-      <button type="button" onClick={() => onOpen(person.username)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+    <li className={`flex items-center gap-x-4 gap-y-3 border-b border-[color:var(--rule)] py-4 ${stack ? "flex-wrap sm:flex-nowrap" : ""}`}>
+      <Link
+        to={`/profile/${person.username}`}
+        className={`group flex min-w-0 flex-1 items-center gap-4 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${stack ? "basis-full sm:basis-0" : ""}`}
+      >
         <span className="relative shrink-0">
-          <Avatar className="h-[52px] w-[52px] rounded-full border-2 border-green-100">
-            <AvatarImage src={person.avatar} alt="" />
-            <AvatarFallback>{person.name[0]}</AvatarFallback>
-          </Avatar>
+          <img src={person.avatar} alt="" className="h-12 w-12 rounded-full bg-green-100" />
           {unread && <UnreadDot className="right-0 top-0" />}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold text-gray-900">{person.name}</span>
-          <span className="block truncate text-sm text-gray-500">@{person.username}</span>
-          {person.profile?.school && <span className="block truncate text-xs text-gray-400">{person.profile.school}</span>}
+        <span className="min-w-0">
+          <span className="block truncate font-semibold text-gray-900 group-hover:text-green-800">{person.name}</span>
+          <span className="block truncate text-sm text-gray-600">{[major, school].filter(Boolean).join(" · ") || `@${person.username}`}</span>
+          {unread && <span className="sr-only">Unread messages</span>}
         </span>
-      </button>
-      <div className="flex shrink-0 items-center gap-1.5">{children}</div>
-    </motion.div>
+      </Link>
+      <div className={`flex shrink-0 items-center gap-2 ${stack ? "pl-16 sm:pl-0" : ""}`}>{children}</div>
+    </li>
   );
 }
 
-function SectionTitle({ children }) {
-  return <h2 className="shrink-0 px-3 pb-1 pt-3 text-sm font-semibold text-gray-500">{children}</h2>;
-}
-
-/** Centred in the free space, the same in every tab. */
-function EmptyState({ icon: Icon, title, children }) {
+function PeopleList({ title, count, children }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-      <span className="mb-4 flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600">
-        <Icon className="h-9 w-9" />
-      </span>
-      <p className="text-xl font-semibold text-gray-800">{title}</p>
-      <p className="mt-1 max-w-xs text-sm text-gray-500">{children}</p>
-    </div>
+    <section className="mt-10">
+      <h2 className="border-b border-[color:var(--rule)] pb-3 font-display text-xl font-semibold text-gray-900">
+        {title}
+        {count > 0 && <span className="ml-2 font-sans text-base font-normal text-gray-500">{count}</span>}
+      </h2>
+      <ul>{children}</ul>
+    </section>
   );
 }
 
-function RoundButton({ label, icon: Icon, onClick, className, guide }) {
-  return (
-    <Button variant="ghost" size="icon" aria-label={label} title={label} data-guide={guide} onClick={onClick} className={`h-10 w-10 rounded-full ${className}`}>
-      <Icon className="h-5 w-5" />
-    </Button>
-  );
-}
-
-function SearchBox({ value, onChange, placeholder, guide }) {
-  return (
-    <div data-guide={guide} className="shrink-0 px-4 pt-3 sm:px-6 sm:pt-4">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-        <Input
-          type="text"
-          placeholder={placeholder}
-          aria-label={placeholder}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-11 w-full rounded-full border border-gray-300 bg-gray-50 pl-11 pr-11 text-sm text-gray-900 hover:bg-white focus:border-green-500 focus:bg-white focus:ring-green-500"
-        />
-        {value && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => onChange('')}
-            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-500"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
+/** Everyone you know and could know, on one page: requests first, then friends, then new people. */
 export default function Friends() {
-  const navigate = useNavigate();
   const { conversations } = useChat();
-  // Friends whose one-to-one chat has something unread.
-  const unreadFrom = new Set(
-    (conversations || [])
-      .filter((c) => c.type === 'direct' && c.unread > 0)
-      .flatMap((c) => c.members?.map((m) => m._id) || []),
-  );
-  const [friends, setFriends] = useState([]);
-  const [friendFilter, setFriendFilter] = useState('');
-  const [receivedRequests, setReceivedRequests] = useState([]);
-  const [sentRequests, setSentRequests] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
+  const friendsQuery = useCachedQuery("friends:list", () => orThrow(getFriends()));
+  const receivedQuery = useCachedQuery("friends:received", () => orThrow(getPendingRequests()));
+  const sentQuery = useCachedQuery("friends:sent", () => orThrow(getSentRequests()));
+  const friends = friendsQuery.data || [];
+  const received = receivedQuery.data || [];
+  const sent = sentQuery.data || [];
+
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState(null); // { people } or { error }; null while searching
   const [suggested, setSuggested] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(null); // id of the person whose button is working
+  const typed = query.trim();
 
   useEffect(() => {
-    setError(null);
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setIsLoading(false);
-      return undefined;
-    }
+    setFound(null);
+    if (!typed) return undefined;
     let cancelled = false;
-    setIsLoading(true);
     const timer = setTimeout(async () => {
-      const { data, error } = await searchUsers(searchQuery);
-      if (cancelled) return; // a newer search has started
-      setIsLoading(false);
-      if (error) setError(error);
-      else setSearchResults(data.map(toPerson));
+      const { data, error } = await searchUsers(typed);
+      if (!cancelled) setFound(error ? { error } : { people: data.map(toPerson) });
     }, 300);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery]);
+  }, [typed]);
 
-  // People to show in Find Friends before anything is typed.
   useEffect(() => {
     SearchService.suggestions()
       .then((data) => setSuggested((data.people || []).map(toPerson)))
-      .catch(() => {});
+      .catch(() => {}); // the rest of the page works without them
   }, []);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      const [friendsRes, pendingRes, sentRes] = await Promise.all([
-        getFriends(),
-        getPendingRequests(),
-        getSentRequests(),
-      ]);
-
-      if (friendsRes.data) {
-        setFriends(friendsRes.data);
-      }
-
-      if (pendingRes.data) {
-        setReceivedRequests(pendingRes.data);
-      }
-
-      if (sentRes.data) {
-        setSentRequests(sentRes.data);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  const handleProfileClick = (username) => {
-    navigate(`/profile/${username}`);
-  };
-
-  const handleSendRequest = async (user) => {
-    const { success, data, error } = await sendFriendRequest(user.id);
-    if (success) {
-      const newRequest = {
-        id: data.request_id,
-        receiver: {
-          id: user.id,
-          name: user.name,
-          username: user.username,
-          avatar: user.avatar,
-          profile: user.profile,
-        },
-        created_at: new Date().toISOString(),
-      };
-      setSentRequests((prev) => [...prev, newRequest]);
-    } else {
-      console.error(error);
-    }
-  };
-
-
-  const handleAcceptRequest = async (request) => {
-    const { success, error } = await acceptFriendRequest(request.id);
-    if (success) {
-      setFriends((prev) => [...prev, request.sender]);
-      setReceivedRequests((prev) => prev.filter((req) => req.id !== request.id));
-    } else {
-      console.error(error);
-    }
-  };
-
-  const handleDeclineRequest = async (request) => {
-    const { success, error } = await declineFriendRequest(request.id);
-    if (success) {
-      setReceivedRequests((prev) => prev.filter((req) => req.id !== request.id));
-    } else {
-      console.error(error);
-    }
-  };
-
-  const handleCancelSentRequest = async (request) => {
-    const { success, error } = await cancelFriendRequest(request.id);
-    if (success) {
-      setSentRequests((prev) => prev.filter((req) => req.id !== request.id));
-    } else {
-      console.error(error);
-    }
-  };
-
-  const handleUnfriend = async (userId) => {
-    const { success, error } = await unfriendUser(userId);
-    if (success) {
-      setFriends((prev) => prev.filter((friend) => friend.id !== userId));
-    } else {
-      console.error(error);
-    }
-  };
-
-  const filterText = friendFilter.trim().toLowerCase();
-  const visibleFriends = friends.filter(
-    (f) => !filterText || [f.name, f.username].some((t) => t?.toLowerCase().includes(filterText)),
+  // Friends whose one-to-one chat has something unread.
+  const unreadFrom = new Set(
+    (conversations || [])
+      .filter((c) => c.type === "direct" && c.unread > 0)
+      .flatMap((c) => c.members?.map((m) => m._id) || []),
   );
 
-  // The right button for someone in Find Friends.
-  const relationButton = (user) => {
-    const sent = sentRequests.find((r) => r.receiver.id === user.id);
-    const received = receivedRequests.find((r) => r.sender.id === user.id);
-    if (friends.some((f) => f.id === user.id)) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2 text-sm font-medium text-green-700">
-          <UserCheck className="h-4 w-4" /> Friends
-        </span>
-      );
-    }
-    if (sent) {
-      return (
-        <Button
-          variant="outline"
-          aria-label={`Cancel request to ${user.name}`}
-          onClick={() => handleCancelSentRequest(sent)}
-          className={`${PILL} text-gray-600`}
+  const run = async (person, action, onDone) => {
+    setBusy(person.id);
+    const { success, data, error } = await action();
+    setBusy(null);
+    if (success) onDone(data);
+    else toast.error(error);
+  };
+  const without = (id) => (list) => (list || []).filter((item) => item.id !== id);
+
+  const add = (person) =>
+    run(person, () => sendFriendRequest(person.id), (data) =>
+      sentQuery.mutate((list) => [...(list || []), { id: data.request_id, receiver: person, created_at: new Date().toISOString() }]));
+  const cancel = (request) =>
+    run(request.receiver, () => cancelFriendRequest(request.id), () => sentQuery.mutate(without(request.id)));
+  const accept = (request) =>
+    run(request.sender, () => acceptFriendRequest(request.id), () => {
+      friendsQuery.mutate((list) => [...(list || []), request.sender]);
+      receivedQuery.mutate(without(request.id));
+      toast.success(`You and ${request.sender.name} are now friends`);
+    });
+  const decline = (request) =>
+    run(request.sender, () => declineFriendRequest(request.id), () => receivedQuery.mutate(without(request.id)));
+  const remove = (person) =>
+    run(person, () => unfriendUser(person.id), () => {
+      friendsQuery.mutate(without(person.id));
+      toast.success(`${person.name} was removed from your friends`);
+    });
+
+  const friendRow = (person) => (
+    <PersonRow key={person.id} person={person} unread={unreadFrom.has(person.id)}>
+      <button type="button" aria-label={`Message ${person.name}`} onClick={() => openChatWith(person.id)} className={`${OUTLINE} !px-3 sm:!px-4`}>
+        <MessageSquare className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Message</span>
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          data-guide="friend-menu"
+          aria-label={`More options for ${person.name}`}
+          disabled={busy === person.id}
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-gray-600 hover:bg-[color:var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 disabled:opacity-60"
         >
-          Requested
-        </Button>
-      );
-    }
-    if (received) {
-      return (
-        <Button onClick={() => handleAcceptRequest(received)} className={`${PILL} bg-green-600 text-white hover:bg-green-700`}>
-          Accept
-        </Button>
-      );
-    }
-    return (
-      <Button
-        aria-label={`Add ${user.name}`}
-        data-guide="friend-add"
-        onClick={() => handleSendRequest(user)}
-        className={`${PILL} bg-green-600 text-white hover:bg-green-700`}
+          <MoreHorizontal className="h-5 w-5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem data-guide="friend-remove" onSelect={() => remove(person)} className="cursor-pointer text-red-600">
+            <UserMinus className="mr-2 h-4 w-4" />
+            Remove friend
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </PersonRow>
+  );
+
+  const requestRow = (request) => (
+    <PersonRow key={request.id} person={request.sender} stack>
+      <button
+        type="button"
+        data-guide="request-accept"
+        aria-label={`Accept ${request.sender.name}`}
+        disabled={busy === request.sender.id}
+        onClick={() => accept(request)}
+        className={SOLID}
       >
-        <UserPlus className="mr-1.5 h-4 w-4" /> Add
-      </Button>
+        Accept
+      </button>
+      <button type="button" aria-label={`Decline ${request.sender.name}`} disabled={busy === request.sender.id} onClick={() => decline(request)} className={OUTLINE}>
+        Decline
+      </button>
+    </PersonRow>
+  );
+
+  const sentRow = (request) => (
+    <PersonRow key={request.id} person={request.receiver}>
+      <button
+        type="button"
+        aria-label={`Cancel request to ${request.receiver.name}`}
+        disabled={busy === request.receiver.id}
+        onClick={() => cancel(request)}
+        className={`${OUTLINE} !text-gray-600`}
+      >
+        Cancel
+      </button>
+    </PersonRow>
+  );
+
+  /** Anyone, with the button that fits how you know them. */
+  const anyRow = (person) => {
+    const request = received.find((r) => r.sender.id === person.id);
+    const waiting = sent.find((r) => r.receiver.id === person.id);
+    if (friends.some((f) => f.id === person.id)) return friendRow(person);
+    if (request) return requestRow(request);
+    if (waiting) return sentRow(waiting);
+    return (
+      <PersonRow key={person.id} person={person}>
+        <button type="button" data-guide="friend-add" aria-label={`Add ${person.name}`} disabled={busy === person.id} onClick={() => add(person)} className={OUTLINE}>
+          Add friend
+        </button>
+      </PersonRow>
     );
   };
 
-  const typed = searchQuery.trim();
-  const newPeople = suggested.filter((p) => !friends.some((f) => f.id === p.id));
+  // Your own friends show while the rest is still being looked up.
+  const text = typed.toLowerCase();
+  const matching = friends.filter((f) => [f.name, f.username].some((t) => t?.toLowerCase().includes(text)));
+  const others = (found?.people || []).filter((p) => !matching.some((f) => f.id === p.id));
+  const known = new Set([...friends, ...received.map((r) => r.sender), ...sent.map((r) => r.receiver)].map((p) => p.id));
+  const newPeople = suggested.filter((p) => !known.has(p.id));
+  const failed = [friendsQuery, receivedQuery, sentQuery].some((q) => q.error && !q.data);
 
   return (
-    <div className="sm:p-8">
-      <Tabs defaultValue="friends" className={FRAME} data-friends-frame>
-        <div className="shrink-0 border-b border-gray-100 px-4 pb-3 pt-4 sm:px-6 sm:pb-4">
-          <div className="mb-3 flex items-center justify-between sm:mb-4">
-            <h1 className="text-2xl font-bold text-gray-900">Your Network</h1>
-            <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800">
-              {friends.length} {friends.length === 1 ? 'Friend' : 'Friends'}
-            </span>
-          </div>
-          <TabsList className="grid h-11 w-full grid-cols-3 gap-1 rounded-2xl bg-gray-100 p-1">
-            <TabsTrigger value="friends" className={TAB}>
-              <Users className="mr-2 hidden h-4 w-4 sm:inline-block" />
-              Friends
-            </TabsTrigger>
-            <TabsTrigger value="requests" data-guide="friends-requests" className={TAB}>
-              <Clock className="mr-2 hidden h-4 w-4 sm:inline-block" />
-              Requests
-              <PendingRequestsBadge count={receivedRequests.length} className="ml-1.5" />
-            </TabsTrigger>
-            <TabsTrigger value="search" data-guide="friends-find" className={TAB}>
-              <Search className="mr-2 hidden h-4 w-4 sm:inline-block" />
-              Find Friends
-            </TabsTrigger>
-          </TabsList>
-        </div>
+    <div className="px-4 pb-16 pt-8 sm:pt-10">
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-green-900 sm:text-4xl">Friends</h1>
 
-        <TabsContent value="friends" className={PANEL}>
-          {friends.length > 5 && (
-            <SearchBox value={friendFilter} onChange={setFriendFilter} placeholder="Search your friends" />
+      <div className="ink-field mt-6 flex items-center gap-3">
+        <Search className="h-5 w-5 shrink-0 text-gray-500" aria-hidden="true" />
+        <input
+          data-guide="friends-search"
+          autoComplete="off"
+          enterKeyHint="search"
+          placeholder="Find people by name"
+          aria-label="Find people by name or username"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+        />
+        {query && (
+          <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="shrink-0 rounded p-2 text-gray-500 hover:text-gray-800">
+            <X className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      {typed ? (
+        <div aria-live="polite">
+          {matching.length > 0 && <PeopleList title="Your friends">{matching.map(friendRow)}</PeopleList>}
+          {others.length > 0 && <PeopleList title={matching.length ? "More people" : "People"}>{others.map(anyRow)}</PeopleList>}
+          {!found && (
+            <p role="status" className="flex items-center gap-2 pt-8 text-sm text-gray-600">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Searching
+            </p>
           )}
-          <div className={LIST}>
-            <AnimatePresence initial={false}>
-              {visibleFriends.map((friend) => (
-                <PersonRow key={friend.id} person={friend} onOpen={handleProfileClick} unread={unreadFrom.has(friend.id)}>
-                  <RoundButton
-                    label={`Message ${friend.name}`}
-                    icon={MessageCircle}
-                    onClick={() => openChatWith(friend.id)}
-                    className="bg-green-50 text-green-700 hover:bg-green-100"
-                  />
-                  <RoundButton
-                    label={`Unfriend ${friend.name}`}
-                    icon={UserMinus}
-                    guide="friend-remove"
-                    onClick={() => handleUnfriend(friend.id)}
-                    className="text-gray-400 hover:bg-red-50 hover:text-red-500"
-                  />
-                </PersonRow>
-              ))}
-            </AnimatePresence>
-            {friends.length > 0 && !visibleFriends.length && (
-              <EmptyState icon={Search} title="No matches">None of your friends match "{friendFilter.trim()}".</EmptyState>
-            )}
-            {!friends.length && (
-              <EmptyState icon={Users} title="No friends yet">Look for people you know in the Find Friends tab.</EmptyState>
-            )}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="requests" className={PANEL}>
-          <div className={LIST}>
-            {receivedRequests.length > 0 && <SectionTitle>Received</SectionTitle>}
-            <AnimatePresence initial={false}>
-              {receivedRequests.map((request) => (
-                <PersonRow key={request.id} person={request.sender} onOpen={handleProfileClick}>
-                  <RoundButton
-                    label={`Accept ${request.sender.name}`}
-                    icon={Check}
-                    guide="request-accept"
-                    onClick={() => handleAcceptRequest(request)}
-                    className="bg-green-600 text-white hover:bg-green-700 hover:text-white"
-                  />
-                  <RoundButton
-                    label={`Decline ${request.sender.name}`}
-                    icon={X}
-                    onClick={() => handleDeclineRequest(request)}
-                    className="bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500"
-                  />
-                </PersonRow>
-              ))}
-            </AnimatePresence>
-            {sentRequests.length > 0 && <SectionTitle>Sent</SectionTitle>}
-            <AnimatePresence initial={false}>
-              {sentRequests.map((request) => (
-                <PersonRow key={request.id} person={request.receiver} onOpen={handleProfileClick}>
-                  <Button
-                    variant="outline"
-                    aria-label={`Cancel request to ${request.receiver.name}`}
-                    onClick={() => handleCancelSentRequest(request)}
-                    className={`${PILL} text-gray-600 hover:bg-red-50 hover:text-red-700`}
-                  >
-                    Cancel
-                  </Button>
-                </PersonRow>
-              ))}
-            </AnimatePresence>
-            {!receivedRequests.length && !sentRequests.length && (
-              <EmptyState icon={Clock} title="No pending requests">Friend requests you send or receive show up here.</EmptyState>
-            )}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="search" className={PANEL}>
-          <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or username" guide="friends-search" />
-          <div className={LIST}>
-            {!typed ? (
-              newPeople.length ? (
-                <>
-                  <SectionTitle>New on CourseHub</SectionTitle>
-                  {newPeople.map((user) => (
-                    <PersonRow key={user.id} person={user} onOpen={handleProfileClick}>
-                      {relationButton(user)}
-                    </PersonRow>
-                  ))}
-                </>
-              ) : (
-                <EmptyState icon={Search} title="Find classmates">Type a name or username to get started.</EmptyState>
-              )
-            ) : isLoading ? (
-              <div role="status" aria-label="Searching" className="flex flex-1 items-center justify-center py-10">
-                <span className="h-8 w-8 animate-spin rounded-full border-4 border-green-500 border-t-transparent" />
-              </div>
-            ) : error ? (
-              <p className="py-10 text-center text-sm text-red-500">{error}</p>
-            ) : searchResults.length ? (
-              searchResults.map((user) => (
-                <PersonRow key={user.id} person={user} onOpen={handleProfileClick}>
-                  {relationButton(user)}
-                </PersonRow>
-              ))
-            ) : (
-              <EmptyState icon={Search} title="No results found">Check the spelling, or try a username.</EmptyState>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+          {found?.error && <p role="alert" className="pt-8 text-sm text-red-600">{found.error}</p>}
+          {found?.people && !matching.length && !others.length && (
+            <p className="pt-8 text-gray-700">Nobody found for "{typed}". Check the spelling, or try their username.</p>
+          )}
+        </div>
+      ) : (
+        <>
+          {failed && <p role="alert" className="mt-8 text-sm text-red-600">Some of this page couldn't be loaded. Check your connection and refresh.</p>}
+          {received.length > 0 && <PeopleList title="Wants to be friends" count={received.length}>{received.map(requestRow)}</PeopleList>}
+          {!friendsQuery.data && !failed && <BookLoader />}
+          {friends.length > 0 && <PeopleList title="Your friends" count={friends.length}>{friends.map(friendRow)}</PeopleList>}
+          {friendsQuery.data && !friends.length && (
+            <p className="mt-8 text-gray-700">No friends here yet. Look up a classmate above, or say hello to someone new below.</p>
+          )}
+          {sent.length > 0 && <PeopleList title="Waiting for an answer" count={sent.length}>{sent.map(sentRow)}</PeopleList>}
+          {newPeople.length > 0 && <PeopleList title="New on CourseHub">{newPeople.map(anyRow)}</PeopleList>}
+        </>
+      )}
     </div>
   );
 }

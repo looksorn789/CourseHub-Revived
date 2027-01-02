@@ -85,10 +85,12 @@ def person(user, viewer_id, friends) -> dict:
     }
 
 
-def findable_query(viewer_id, friends) -> dict:
-    """People who show up in search. Friends can always find each other."""
+def findable_query(viewer_id, friends, blocked) -> dict:
+    """People who show up in search. Friends can always find each other;
+    `blocked` (see utils/blocks.py) never show up."""
     return {
         "profile_completed": True,
+        "_id": {"$nin": list(blocked)},
         "$or": [
             {"privacy.searchable": {"$ne": False}},
             {"_id": {"$in": [ObjectId(viewer_id), *friends]}},
@@ -96,7 +98,7 @@ def findable_query(viewer_id, friends) -> dict:
     }
 
 
-def people_search_query(text, viewer_id, friends) -> dict:
+def people_search_query(text, viewer_id, friends, blocked) -> dict:
     """Every word must match the name or username, or the school or major where
     the viewer may see them: otherwise searching a school would reveal who
     goes there."""
@@ -118,4 +120,4 @@ def people_search_query(text, viewer_id, friends) -> dict:
             ]},
         ]}
 
-    return {"$and": [findable_query(viewer_id, friends), *map(matches, text.split()[:8] or [text])]}
+    return {"$and": [findable_query(viewer_id, friends, blocked), *map(matches, text.split()[:8] or [text])]}

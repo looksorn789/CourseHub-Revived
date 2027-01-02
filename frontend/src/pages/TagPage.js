@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Hash } from "lucide-react";
 import { MainLayout } from "../components/layout/MainLayout";
 import PostStream, { PER_PAGE } from "../components/posts/PostStream";
 import PostService from "../services/postService";
@@ -15,16 +14,9 @@ function TagPage() {
   );
 
   const header = (
-    <div data-guide="tag-posts" className="mb-6 flex items-center gap-3">
-      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-100 text-green-700">
-        <Hash className="h-6 w-6" />
-      </span>
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">#{tag}</h1>
-        <p className="text-sm text-gray-500">
-          {total === null ? "Loading posts…" : `${total} post${total === 1 ? "" : "s"} tagged #${tag}`}
-        </p>
-      </div>
+    <div data-guide="tag-posts" className="mb-6 pt-2">
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-green-900 [overflow-wrap:anywhere] sm:text-4xl"># {tag}</h1>
+      {total > 0 && <p className="mt-2 text-gray-700">{total.toLocaleString()} {total === 1 ? "post" : "posts"} with this tag</p>}
     </div>
   );
 
@@ -38,8 +30,8 @@ function TagPage() {
         onTotal={setTotal}
         header={header}
         empty={
-          <p className="rounded-2xl border border-dashed border-green-200 bg-green-50/50 px-6 py-10 text-center text-sm text-gray-500">
-            No posts with #{tag} yet.
+          <p className="border-t border-[color:var(--rule)] pt-6 text-gray-700">
+            No posts with this tag yet. Add it to a post of yours to start it.
           </p>
         }
       />

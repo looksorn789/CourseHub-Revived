@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Check, FileText, Loader2, Paperclip, Search, Send, SquarePen, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Check, FileText, Loader2, Maximize2, Paperclip, Search, Send, SquarePen, X } from "lucide-react";
 import ChatService, { getChatSocket } from "../../services/chatService";
 import SearchService from "../../services/searchService";
 import { getFriends } from "../../services/friendsService";
 import { avatarDataUrl } from "../../utils/avatarUtils";
 import { useChat } from "../../context/ChatContext";
-import { getCached, setCached } from "../../utils/queryCache";
+import { getCached, invalidateCached, setCached } from "../../utils/queryCache";
 import { ACCEPT, MAX_ATTACHMENTS, prepareAttachment, releaseAttachment } from "../../utils/chatAttachments";
 import { AttachmentTray } from "./Attachments";
 import MessageList from "./MessageList";
-import UnreadDot from "./UnreadDot";
 import { Avatar, ConversationAvatar, myId, nameOf, others, previewOf, titleOf, when } from "./chatHelpers";
+
+const BUTTON =
+  "inline-flex items-center justify-center rounded-xl bg-green-700 font-semibold text-snow transition-colors hover:bg-green-800 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2";
+const ICON =
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-gray-700 transition-colors hover:bg-[color:var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600";
 
 /* ---------------- New message ---------------- */
 
@@ -21,18 +25,18 @@ function PersonRow({ person, picked, onToggle }) {
       type="button"
       aria-pressed={picked}
       onClick={() => onToggle(person)}
-      className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 active:bg-green-50"
+      className="flex w-full items-center gap-3 border-b border-[color:var(--rule)] px-4 py-3 text-left hover:bg-[color:var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-600"
     >
-      <Avatar src={avatarDataUrl(person.profile?.avatar_config, person.username)} size="h-[52px] w-[52px]" />
+      <Avatar src={avatarDataUrl(person.profile?.avatar_config, person.username)} size="h-12 w-12" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base font-medium text-gray-900">{nameOf(person)}</span>
-        <span className="mt-0.5 block truncate text-sm text-gray-500">
+        <span className="mt-0.5 block truncate text-sm text-gray-600">
           {[`@${person.username}`, person.profile?.major].filter(Boolean).join(" · ")}
         </span>
       </span>
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${
-          picked ? "border-green-600 bg-green-600 text-white" : "border-gray-300"
+          picked ? "border-green-700 bg-green-700 text-snow" : "border-[color:var(--rule-strong)]"
         }`}
       >
         {picked && <Check className="h-4 w-4" />}
@@ -115,15 +119,15 @@ export function NewChat({ onBack, onStarted }) {
           type="button"
           onClick={onBack}
           aria-label="Back"
-          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 sm:h-9 sm:w-9"
+          className={ICON}
         >
-          <ArrowLeft className="h-6 w-6 sm:h-5 sm:w-5" />
+          <ArrowLeft className="h-5 w-5" />
         </button>
-        <h3 className="text-2xl font-bold text-gray-900 sm:text-lg">New message</h3>
+        <h3 className="font-display text-2xl font-semibold tracking-tight text-green-900 sm:text-xl">New message</h3>
       </div>
       <div className="space-y-3 px-4 pb-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+        <div className="ink-field flex items-center gap-2">
+          <Search className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
           <input
             autoFocus
             data-guide="chat-search"
@@ -131,7 +135,6 @@ export function NewChat({ onBack, onStarted }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search people by name or major"
             aria-label="Search people"
-            className="h-11 w-full rounded-full bg-gray-100 pl-10 pr-4 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
           />
         </div>
         {picked.length > 0 && (
@@ -142,7 +145,7 @@ export function NewChat({ onBack, onStarted }) {
                 type="button"
                 onClick={() => toggle(p)}
                 aria-label={`Remove ${nameOf(p)}`}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-green-100 px-3 py-1.5 text-sm font-medium text-green-800"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-green-700 px-3 py-1.5 text-sm font-medium text-green-800"
               >
                 <span className="truncate">{nameOf(p)}</span> <X className="h-4 w-4 shrink-0" />
               </button>
@@ -150,20 +153,21 @@ export function NewChat({ onBack, onStarted }) {
           </div>
         )}
         {picked.length > 1 && (
-          <input
-            value={groupName}
-            onChange={(e) => setGroupName(e.target.value)}
-            maxLength={60}
-            placeholder="Group name (optional)"
-            aria-label="Group name"
-            className="h-11 w-full rounded-full border border-gray-200 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-          />
+          <div className="ink-field">
+            <input
+              value={groupName}
+              onChange={(e) => setGroupName(e.target.value)}
+              maxLength={60}
+              placeholder="Group name (optional)"
+              aria-label="Group name"
+            />
+          </div>
         )}
       </div>
-      <div data-people-list className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-gray-100 pb-2">
+      <div data-people-list className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
         {sections.map(({ title, list }) => (
           <section key={title} aria-label={title}>
-            <h4 className="px-4 pb-1 pt-4 text-sm font-semibold text-gray-500">{title}</h4>
+            <h4 className="border-b border-[color:var(--rule)] px-4 pb-2 pt-4 font-display font-semibold text-gray-900">{title}</h4>
             {list.map((p) => (
               <PersonRow key={p._id} person={p} picked={picked.some((x) => x._id === p._id)} onToggle={toggle} />
             ))}
@@ -173,18 +177,18 @@ export function NewChat({ onBack, onStarted }) {
           (loading ? (
             <Loader2 className="mx-auto mt-10 h-5 w-5 animate-spin text-gray-400" />
           ) : (
-            <p className="px-4 py-10 text-center text-sm text-gray-500">
+            <p className="px-4 py-10 text-sm text-gray-600">
               {q.length === 1 ? "Keep typing to search everyone." : "No people found."}
             </p>
           ))}
       </div>
-      {error && <p className="px-4 pb-2 text-xs text-red-600">{error}</p>}
-      <div className="border-t border-gray-100 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
+      {error && <p role="alert" className="px-4 pb-2 text-sm text-red-600">{error}</p>}
+      <div className="border-t border-[color:var(--rule)] px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
         <button
           type="button"
           disabled={!picked.length || busy}
           onClick={start}
-          className="flex h-12 w-full items-center justify-center rounded-full bg-green-600 text-base font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+          className={`${BUTTON} h-12 w-full`}
         >
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {picked.length > 1 ? `Start group chat (${picked.length + 1})` : "Start chat"}
@@ -217,7 +221,13 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
   );
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(() => !getCached(cacheKey));
-  const [text, setText] = useState(initialDraft?.text || "");
+  // What you were typing stays when you look at another chat.
+  const draftKey = `draft:chat:${conversation._id}`;
+  const [text, setText] = useState(() => initialDraft?.text || getCached(draftKey) || "");
+  useEffect(() => {
+    if (text) setCached(draftKey, text);
+    else invalidateCached(draftKey);
+  }, [draftKey, text]);
   // Post attached to the next message (from "Share to chat"); removable.
   const [attachedPost, setAttachedPost] = useState(initialDraft?.post || null);
   // Photos and files for the next message.
@@ -230,6 +240,7 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
   useEffect(() => () => filesRef.current.forEach(releaseAttachment), []);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [typing, setTyping] = useState({});
   const bottomRef = useRef(null);
   const typingTimer = useRef(null);
@@ -258,9 +269,11 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
     if (!getCached(`chat:messages:${cid}`)) setLoading(true);
     ChatService.listMessages(cid).then(({ data }) => {
       if (cancelled) return;
-      setMessages(data?.messages || []);
-      setHasMore(Boolean(data?.has_more));
       setLoading(false);
+      setLoadFailed(!data);
+      if (!data) return; // keep what we have
+      setMessages(data.messages || []);
+      setHasMore(Boolean(data.has_more));
       scrollDown();
       ChatService.markRead(cid).then(onRead);
     });
@@ -298,8 +311,12 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
 
   const loadEarlier = async () => {
     const { data } = await ChatService.listMessages(cid, messages[0]?._id);
-    setMessages((prev) => [...(data?.messages || []), ...prev]);
-    setHasMore(Boolean(data?.has_more));
+    if (!data) {
+      setError("Couldn't load earlier messages. Please try again.");
+      return;
+    }
+    setMessages((prev) => [...data.messages.filter((m) => !prev.some((x) => x._id === m._id)), ...prev]);
+    setHasMore(Boolean(data.has_more));
   };
 
   const sendTyping = (isTyping) => getChatSocket()?.emit("typing", { conversation_id: cid, is_typing: isTyping });
@@ -363,7 +380,8 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
 
   const remove = async (id) => {
     const { error: err } = await ChatService.deleteMessage(id);
-    if (!err) setMessages((prev) => prev.map((x) => (x._id === id ? { ...x, deleted: true, content: "" } : x)));
+    if (err) setError("Couldn't delete that message. Please try again.");
+    else setMessages((prev) => prev.map((x) => (x._id === id ? { ...x, deleted: true, content: "" } : x)));
   };
 
   const typingNames = Object.values(typing).filter(Boolean);
@@ -394,17 +412,17 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
       }}
     >
       {dragging && (
-        <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-green-500 bg-green-50/95 text-lg font-semibold text-green-800">
+        <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-green-700 bg-[var(--sheet)] font-display text-lg font-semibold text-green-800">
           Drop to attach
         </div>
       )}
-      <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5">
+      <div className="flex items-center gap-2 border-b border-[color:var(--rule)] px-3 pb-2.5 pt-[calc(env(safe-area-inset-top)+0.625rem)] sm:pt-2.5">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
             aria-label="Back to conversations"
-            className={`rounded-full p-1.5 hover:bg-gray-100 ${backOnlyOnPhone ? "sm:hidden" : ""}`}
+            className={`${ICON} ${backOnlyOnPhone ? "sm:!hidden" : ""}`}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
@@ -414,150 +432,157 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
           disabled={!person?.username}
           onClick={openProfile}
           aria-label={person ? `${nameOf(person)}'s profile` : undefined}
-          className="flex min-w-0 items-center gap-3 rounded-full pr-3 text-left enabled:hover:bg-gray-50"
+          className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-1 text-left enabled:hover:bg-[color:var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
         >
           <ConversationAvatar conversation={conversation} me={me} size="h-10 w-10" />
           <span className="min-w-0">
             <span className="block truncate font-semibold leading-tight text-gray-900">{titleOf(conversation, me)}</span>
-            <span className={`block truncate text-xs ${typingLabel ? "text-green-700" : "text-gray-500"}`}>
+            <span className={`block truncate text-xs ${typingLabel ? "text-green-700" : "text-gray-600"}`}>
               {typingLabel || (isGroup ? `${conversation.members?.length} people` : person && `@${person.username}`)}
             </span>
           </span>
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-green-50/70 to-gray-50 dark:from-page dark:to-page px-3 pb-4 pt-1">
-        {loading ? (
-          <div className="flex justify-center py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
-          </div>
-        ) : (
-          <>
-            {hasMore && (
-              <button type="button" onClick={loadEarlier} className="mx-auto my-3 block rounded-full bg-white px-4 py-2 text-xs font-medium text-green-700 shadow-sm hover:bg-green-50">
-                Load earlier messages
-              </button>
-            )}
-            {!messages.length && (
-              <div className="flex flex-col items-center px-4 py-12 text-center">
-                <ConversationAvatar conversation={conversation} me={me} size="h-20 w-20" />
-                <p className="mt-4 text-lg font-semibold text-gray-900">{titleOf(conversation, me)}</p>
-                <p className="mt-1 text-sm text-gray-500">This is the start of your conversation.</p>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  {STARTERS.map((starter) => (
-                    <button
-                      key={starter}
-                      type="button"
-                      onClick={() => {
-                        setText(starter);
-                        inputRef.current?.focus();
-                      }}
-                      className="rounded-full border border-green-200 bg-white px-4 py-2 text-sm text-green-800 hover:bg-green-50"
-                    >
-                      {starter}
-                    </button>
-                  ))}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[color:var(--desk)] px-3 pb-4 pt-1">
+        <div className="mx-auto max-w-3xl">
+          {loading ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+            </div>
+          ) : (
+            <>
+              {hasMore && (
+                <button type="button" onClick={loadEarlier} className="mx-auto my-3 block rounded-xl border border-[color:var(--rule-strong)] px-4 py-2 text-sm font-medium text-green-800 hover:bg-[color:var(--hover)]">
+                  Load earlier messages
+                </button>
+              )}
+              {loadFailed && (
+                <p role="alert" className="py-8 text-center text-sm text-gray-700">Couldn't load the newest messages. Check your connection and open this chat again.</p>
+              )}
+              {!messages.length && !loadFailed && (
+                <div className="flex flex-col items-center px-4 py-12 text-center">
+                  <ConversationAvatar conversation={conversation} me={me} size="h-20 w-20" />
+                  <p className="mt-4 font-display text-xl font-semibold text-gray-900">{titleOf(conversation, me)}</p>
+                  <p className="mt-1 text-sm text-gray-600">This is the start of your conversation.</p>
+                  <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    {STARTERS.map((starter) => (
+                      <button
+                        key={starter}
+                        type="button"
+                        onClick={() => {
+                          setText(starter);
+                          inputRef.current?.focus();
+                        }}
+                        className="rounded-xl border border-[color:var(--rule-strong)] px-4 py-2 text-sm font-medium text-green-800 hover:bg-[color:var(--hover)]"
+                      >
+                        {starter}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            <MessageList
-              messages={messages}
-              me={me}
-              membersById={membersById}
-              isGroup={isGroup}
-              typingLabel={typingLabel}
-              onDelete={remove}
-            />
-            <div ref={bottomRef} />
-          </>
-        )}
+              )}
+              <MessageList
+                messages={messages}
+                me={me}
+                membersById={membersById}
+                isGroup={isGroup}
+                typingLabel={typingLabel}
+                onDelete={remove}
+              />
+              <div ref={bottomRef} />
+            </>
+          )}
+        </div>
       </div>
 
-      {error && <p role="alert" className="px-3 py-1.5 text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="px-4 py-2 text-sm text-red-600">{error}</p>}
       <AttachmentTray items={files} onRemove={removeFile} disabled={sending} />
       {attachedPost && (
-        <div className="flex items-center gap-2 border-t border-gray-100 bg-green-50/60 px-3 py-2">
+        <div className="flex items-center gap-2 border-t border-[color:var(--rule)] px-3 py-2">
           {attachedPost.images?.[0] ? (
             <img src={attachedPost.images[0]} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
           ) : (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-white text-green-700">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-green-100 text-green-800">
               <FileText className="h-5 w-5" />
             </span>
           )}
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold text-gray-800">{attachedPost.title}</span>
-            <span className="block truncate text-[11px] text-gray-500">Post attached · {attachedPost.author?.channel}</span>
+            <span className="block truncate text-sm font-semibold text-gray-900">{attachedPost.title}</span>
+            <span className="block truncate text-xs text-gray-600">Post attached · {attachedPost.author?.channel}</span>
           </span>
           <button
             type="button"
             onClick={() => setAttachedPost(null)}
             aria-label="Remove attached post"
-            className="rounded-full p-1 text-gray-500 hover:bg-white"
+            className="rounded-full p-2 text-gray-500 hover:text-gray-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
       <form
-        className="flex items-end gap-2 border-t border-gray-100 bg-white px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)]"
+        className="border-t border-[color:var(--rule)] px-3 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] pt-2.5"
         onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
       >
-        <button
-          type="button"
-          disabled={sending || preparing || files.length >= MAX_ATTACHMENTS}
-          onClick={() => fileInputRef.current?.click()}
-          aria-label="Add photos or files"
-          title="Add photos or files"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-green-700 transition hover:bg-green-50 active:scale-90 disabled:opacity-40"
-        >
-          {preparing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          className="hidden"
-          aria-label="Choose photos or files"
-          onChange={(e) => {
-            // Copy first: clearing the input empties its live file list.
-            const picked = Array.from(e.target.files || []);
-            e.target.value = "";
-            addFiles(picked);
-          }}
-        />
-        <textarea
-          ref={inputRef}
-          value={text}
-          onChange={onChange}
-          onPaste={(e) => {
-            if (!e.clipboardData.files.length || e.clipboardData.getData("text/plain")) return;
-            e.preventDefault();
-            addFiles(e.clipboardData.files);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+        <div className="mx-auto flex max-w-3xl items-end gap-2">
+          <button
+            type="button"
+            disabled={sending || preparing || files.length >= MAX_ATTACHMENTS}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Add photos or files"
+            title="Add photos or files"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-green-800 transition-colors hover:bg-[color:var(--hover)] disabled:opacity-40"
+          >
+            {preparing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            className="hidden"
+            aria-label="Choose photos or files"
+            onChange={(e) => {
+              // Copy first: clearing the input empties its live file list.
+              const picked = Array.from(e.target.files || []);
+              e.target.value = "";
+              addFiles(picked);
+            }}
+          />
+          <textarea
+            ref={inputRef}
+            value={text}
+            onChange={onChange}
+            onPaste={(e) => {
+              if (!e.clipboardData.files.length || e.clipboardData.getData("text/plain")) return;
               e.preventDefault();
-              send();
-            }
-          }}
-          rows={1}
-          maxLength={2000}
-          placeholder="Write a message…"
-          aria-label="Message"
-          className="min-h-[44px] min-w-0 flex-1 resize-none rounded-[22px] bg-gray-100 px-4 py-3 text-sm leading-5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
-        />
-        <button
-          type="submit"
-          disabled={!canSend}
-          aria-label="Send"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-600 text-white transition hover:bg-green-700 active:scale-90 disabled:bg-gray-200 disabled:text-gray-400"
-        >
-          {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-        </button>
+              addFiles(e.clipboardData.files);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            rows={1}
+            maxLength={2000}
+            placeholder="Write a message…"
+            aria-label="Message"
+            className="min-h-[44px] min-w-0 flex-1 resize-none rounded-xl border border-[color:var(--rule-strong)] bg-transparent px-4 py-[0.6875rem] text-[0.9375rem] leading-5 text-gray-900 placeholder:text-gray-500 focus:border-green-700 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!canSend}
+            aria-label="Send"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-700 text-snow transition-colors hover:bg-green-800 disabled:bg-transparent disabled:text-gray-500"
+          >
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          </button>
+        </div>
       </form>
     </div>
   );
@@ -565,59 +590,54 @@ export function Thread({ conversation, onBack, onRead, backOnlyOnPhone = false, 
 
 /* ---------------- Conversation list (shared) ---------------- */
 
-export function ConversationList({ conversations, selectedId, onSelect, onNew, emptyText = "Start one with a classmate." }) {
+export function ConversationList({ conversations, selectedId, onSelect, onNew }) {
   const me = myId();
   if (conversations === null) {
     return (
       <div className="flex justify-center py-10">
-        <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-gray-500" />
       </div>
     );
   }
   if (!conversations.length) {
     return (
-      <div className="px-6 py-12 text-center">
-        <p className="font-semibold text-gray-800">No conversations yet</p>
-        <p className="mt-1 text-sm text-gray-500">{emptyText}</p>
-        {onNew && (
-          <button
-            type="button"
-            onClick={onNew}
-            className="mt-4 rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
-          >
-            New message
-          </button>
-        )}
+      <div className="px-4 py-10">
+        <p className="font-display text-lg font-semibold text-gray-900">No chats yet</p>
+        <p className="mt-1 text-sm text-gray-600">Write to a classmate, or pick a few people to start a group.</p>
+        <button type="button" onClick={onNew} className={`mt-4 ${BUTTON} h-10 px-4 text-sm`}>
+          New message
+        </button>
       </div>
     );
   }
   return conversations.map((c) => {
     const unread = c.unread > 0;
+    const selected = c._id === selectedId;
     return (
       <button
         key={c._id}
         type="button"
         onClick={() => onSelect(c)}
-        aria-current={c._id === selectedId ? "true" : undefined}
-        className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-green-50 ${
-          c._id === selectedId ? "bg-green-50" : "hover:bg-gray-50"
+        aria-current={selected ? "true" : undefined}
+        className={`relative flex w-full items-center gap-3 border-b border-[color:var(--rule)] px-4 py-3.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-600 ${
+          selected
+            ? "bg-[color:var(--hover)] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-green-700"
+            : "hover:bg-[color:var(--hover)]"
         }`}
       >
-        <span className="relative shrink-0">
-          <ConversationAvatar conversation={c} me={me} size="h-[52px] w-[52px]" />
-          {unread && <UnreadDot className="right-0 top-0" />}
-        </span>
+        <ConversationAvatar conversation={c} me={me} size="h-12 w-12" />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className={`truncate text-base text-gray-900 ${unread ? "font-bold" : "font-medium"}`}>{titleOf(c, me)}</span>
-            <span className={`shrink-0 text-xs ${unread ? "font-semibold text-green-700" : "text-gray-400"}`}>
+            <span className={`truncate text-gray-900 ${unread ? "font-bold" : "font-medium"}`}>{titleOf(c, me)}</span>
+            <span className={`shrink-0 text-xs ${unread ? "font-semibold text-green-700" : "text-gray-500"}`}>
               {when(c.last_message?.created_at || c.created_at)}
             </span>
           </span>
           <span className="mt-0.5 flex items-center justify-between gap-2">
-            <span className={`truncate text-sm ${unread ? "font-medium text-gray-900" : "text-gray-500"}`}>{previewOf(c, me)}</span>
+            <span className={`truncate text-sm ${unread ? "font-medium text-gray-900" : "text-gray-600"}`}>{previewOf(c, me)}</span>
             {unread && (
-              <span className="min-w-[20px] shrink-0 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-semibold leading-5 text-white">
+              <span className="min-w-[20px] shrink-0 rounded-full bg-green-700 px-1.5 text-center text-[11px] font-semibold leading-5 text-snow">
+                <span className="sr-only">Unread: </span>
                 {c.unread > 99 ? "99+" : c.unread}
               </span>
             )}
@@ -628,7 +648,7 @@ export function ConversationList({ conversations, selectedId, onSelect, onNew, e
   });
 }
 
-/* ---------------- Small panel ---------------- */
+/* ---------------- List with search (small panel and full page) ---------------- */
 
 const FILTERS = [
   { id: "all", label: "All", test: () => true },
@@ -636,8 +656,8 @@ const FILTERS = [
   { id: "group", label: "Groups", test: (c) => c.type === "group" },
 ];
 
-/** The Messages tab: search, filters and every chat in one list. */
-function Inbox({ conversations, onSelect, onNew, onClose }) {
+/** Every chat in one list, with search and filters. `onClose`: it's the small panel. */
+export function Inbox({ conversations, selectedId, onSelect, onNew, onClose }) {
   const me = myId();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -646,50 +666,43 @@ function Inbox({ conversations, onSelect, onNew, onClose }) {
   const visible = conversations?.filter(
     (c) => test(c) && (!q || [titleOf(c, me), ...others(c, me).map(nameOf)].some((t) => t.toLowerCase().includes(q))),
   );
+  const Title = onClose ? "h3" : "h1";
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between px-4 pb-2 pt-[calc(env(safe-area-inset-top)+1rem)] sm:pt-3">
-        <h3 className="text-2xl font-bold text-gray-900 sm:text-lg">Messages</h3>
+      <div className="flex items-center justify-between px-4 pb-2 pt-[calc(env(safe-area-inset-top)+1rem)] sm:pt-4">
+        <Title className={`font-display text-3xl font-semibold tracking-tight text-green-900 ${onClose ? "sm:text-xl" : ""}`}>Messages</Title>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onNew}
-            data-guide="chat-new"
-            aria-label="New message"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-green-600 text-white hover:bg-green-700 active:scale-95 sm:h-9 sm:w-9"
-          >
-            <SquarePen className="h-5 w-5 sm:h-4 sm:w-4" />
+          <button type="button" onClick={onNew} data-guide="chat-new" aria-label="New message" title="New message" className={`${ICON} text-green-800`}>
+            <SquarePen className="h-5 w-5" />
           </button>
-          {/* Phones leave with the bottom bar instead. */}
-          <button type="button" onClick={onClose} aria-label="Close messages" className="hidden rounded-full p-2 hover:bg-gray-100 sm:block">
-            <X className="h-5 w-5" />
-          </button>
+          {onClose && (
+            <>
+              <Link to="/messages" onClick={onClose} aria-label="Open the full Messages page" title="Open the full Messages page" className={`${ICON} !hidden sm:!flex`}>
+                <Maximize2 className="h-4 w-4" />
+              </Link>
+              {/* Phones leave with the bottom bar instead. */}
+              <button type="button" onClick={onClose} aria-label="Close messages" className={`${ICON} !hidden sm:!flex`}>
+                <X className="h-5 w-5" />
+              </button>
+            </>
+          )}
         </div>
       </div>
       {conversations?.length > 0 && (
-        <div className="space-y-3 px-4 pb-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search chats"
-              aria-label="Search chats"
-              className="h-11 w-full rounded-full bg-gray-100 pl-10 pr-4 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 sm:h-9"
-            />
+        <div className="border-b border-[color:var(--rule)] px-4">
+          <div className="ink-field flex items-center gap-2">
+            <Search className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats" aria-label="Search chats" />
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-5 py-3">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 type="button"
                 aria-pressed={filter === f.id}
                 onClick={() => setFilter(f.id)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-                  filter === f.id ? "bg-green-600 text-white" : "bg-green-50 text-green-800 hover:bg-green-100"
-                }`}
+                className={`py-1 text-sm font-medium ${filter === f.id ? "ink-underline text-green-800" : "text-gray-600 hover:text-green-800"}`}
               >
                 {f.label}
               </button>
@@ -699,16 +712,18 @@ function Inbox({ conversations, onSelect, onNew, onClose }) {
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {conversations?.length > 0 && !visible.length ? (
-          <p className="px-6 py-12 text-center text-sm text-gray-500">
+          <p className="px-4 py-10 text-sm text-gray-600">
             {q ? `No chats match "${query.trim()}".` : filter === "unread" ? "You're all caught up." : "No group chats yet."}
           </p>
         ) : (
-          <ConversationList conversations={conversations === null ? null : visible} onSelect={onSelect} onNew={onNew} />
+          <ConversationList conversations={conversations === null ? null : visible} selectedId={selectedId} onSelect={onSelect} onNew={onNew} />
         )}
       </div>
     </div>
   );
 }
+
+/* ---------------- Small panel ---------------- */
 
 /**
  * Small chat: floating window on desktop (opened from the chat bubble), full
@@ -749,7 +764,7 @@ export default function ChatPanel() {
       role="dialog"
       aria-label="Messages"
       // On phones the list sits under BottomNav (z-40); a conversation covers it.
-      className={`fixed inset-0 flex flex-col bg-white ${view.name === "list" ? "z-30 pb-24 sm:pb-0" : "z-50"} sm:z-50 sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[680px] sm:max-h-[calc(100dvh-8rem)] sm:w-[460px] sm:rounded-2xl sm:overflow-hidden sm:border sm:border-gray-200 sm:shadow-2xl`}
+      className={`fixed inset-0 flex flex-col bg-[var(--sheet)] ${view.name === "list" ? "z-30 pb-24 sm:pb-0" : "z-50"} sm:z-50 sm:inset-auto sm:right-6 sm:top-20 sm:h-[680px] sm:max-h-[calc(100dvh-6.5rem)] sm:w-[460px] sm:rounded-2xl sm:overflow-hidden sm:border sm:border-[color:var(--rule)] sm:shadow-2xl`}
     >
       {view.name === "thread" ? (
         <Thread

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Clock, Loader2, UserCheck, UserMinus, UserPlus, X } from "lucide-react";
+import { ChevronDown, Loader2, UserMinus, UserPlus, X } from "lucide-react";
 import { toast } from "react-toastify";
 import {
   acceptFriendRequest,
@@ -8,9 +8,12 @@ import {
   sendFriendRequest,
   unfriendUser,
 } from "../../services/friendsService";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/DropdownMenu";
 
-const base =
-  "inline-flex items-center rounded-md px-4 py-2 text-sm font-semibold transition disabled:opacity-60";
+const BASE =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2";
+export const SOLID = `${BASE} bg-green-700 text-snow hover:bg-green-800`;
+export const OUTLINE = `${BASE} border border-[color:var(--rule-strong)] text-green-800 hover:bg-[color:var(--hover)]`;
 
 /**
  * Friend actions for someone else's profile.
@@ -32,81 +35,54 @@ export default function FriendButton({ userId, name, status, requestId, onChange
     onChanged?.();
   };
 
-  const spinner = <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+  const spinner = busy && <Loader2 className="h-4 w-4 animate-spin" />;
 
   if (status === "received") {
     return (
       <>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => run(() => acceptFriendRequest(requestId), `You and ${name} are now friends`)}
-          className={`${base} bg-green-600 text-white hover:bg-green-700`}
-        >
-          {busy ? spinner : <Check className="mr-2 h-4 w-4" />}
-          Accept request
+        <button type="button" disabled={busy} onClick={() => run(() => acceptFriendRequest(requestId), `You and ${name} are now friends`)} className={SOLID}>
+          {spinner}
+          <span>Accept<span className="sr-only sm:not-sr-only"> request</span></span>
         </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => run(() => declineFriendRequest(requestId))}
-          className={`${base} border border-gray-300 bg-white text-gray-700 hover:bg-gray-50`}
-        >
-          <X className="mr-2 h-4 w-4" />
+        <button type="button" disabled={busy} onClick={() => run(() => declineFriendRequest(requestId))} className={OUTLINE}>
           Decline
         </button>
       </>
     );
   }
 
-  if (status === "friends") {
+  // What you already have opens a menu, so a stray click doesn't undo it.
+  if (status === "friends" || status === "sent") {
+    const friends = status === "friends";
+    const Icon = friends ? UserMinus : X;
     return (
-      <button
-        type="button"
-        disabled={busy}
-        title="Click to unfriend"
-        onClick={() => {
-          if (window.confirm(`Remove ${name} from your friends?`)) run(() => unfriendUser(userId));
-        }}
-        className={`${base} group bg-green-100 text-green-800 hover:bg-red-50 hover:text-red-700`}
-      >
-        {busy ? spinner : (
-          <>
-            <UserCheck className="mr-2 h-4 w-4 group-hover:hidden" />
-            <UserMinus className="mr-2 hidden h-4 w-4 group-hover:inline" />
-          </>
-        )}
-        <span className="group-hover:hidden">Friends</span>
-        <span className="hidden group-hover:inline">Unfriend</span>
-      </button>
-    );
-  }
-
-  if (status === "sent") {
-    return (
-      <button
-        type="button"
-        disabled={busy}
-        title="Click to cancel the request"
-        onClick={() => run(() => cancelFriendRequest(requestId), "Friend request cancelled")}
-        className={`${base} group border border-gray-300 bg-white text-gray-700 hover:border-red-200 hover:text-red-700`}
-      >
-        {busy ? spinner : <Clock className="mr-2 h-4 w-4" />}
-        <span className="group-hover:hidden">Request sent</span>
-        <span className="hidden group-hover:inline">Cancel request</span>
-      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger disabled={busy} className={OUTLINE}>
+          {spinner}
+          {friends ? "Friends" : "Request sent"}
+          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem
+            className="cursor-pointer text-red-600"
+            onSelect={() =>
+              friends
+                ? run(() => unfriendUser(userId), `${name} was removed from your friends`)
+                : run(() => cancelFriendRequest(requestId), "Friend request cancelled")
+            }
+          >
+            <Icon className="mr-2 h-4 w-4" />
+            {friends ? "Remove friend" : "Cancel request"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     );
   }
 
   return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => run(() => sendFriendRequest(userId), `Friend request sent to ${name}`)}
-      className={`${base} bg-green-600 text-white hover:bg-green-700`}
-    >
-      {busy ? spinner : <UserPlus className="mr-2 h-4 w-4" />}
-      Add Friend
+    <button type="button" disabled={busy} onClick={() => run(() => sendFriendRequest(userId), `Friend request sent to ${name}`)} className={SOLID}>
+      {spinner || <UserPlus className="h-4 w-4" aria-hidden="true" />}
+      Add friend
     </button>
   );
 }
