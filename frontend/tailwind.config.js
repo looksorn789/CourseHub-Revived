@@ -39,6 +39,8 @@ module.exports = {
   ],
   theme: {
     extend: {
+      // Headings on the landing page; the rest uses the font in index.css.
+      fontFamily: { display: ['Literata', 'Georgia', 'serif'] },
       backgroundColor: bg,
       gradientColorStops: bg,
       textColor: text,

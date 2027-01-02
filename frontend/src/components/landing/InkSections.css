@@ -1,0 +1,70 @@
+/* Colors come from .paper in SunriseBook.css. */
+.ink-line,
+.ink-details,
+.ink-doodle path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ink-doodle path {
+  transition: stroke 0.2s;
+}
+.group:hover .ink-doodle path {
+  stroke: var(--sun-deep);
+}
+.ink-gold {
+  fill: var(--sun);
+}
+.ink-drawing {
+  overflow: visible; /* no gap where two drawings meet */
+}
+
+/* The dots between a course and its link. */
+.ink-leader {
+  flex: 1;
+  min-width: 1rem;
+  height: 0;
+  margin-top: 0.75rem;
+  border-bottom: 2px dotted var(--ink);
+  opacity: 0.35;
+}
+
+/* One line, drawn from left to right across the three drawings. */
+@media (prefers-reduced-motion: no-preference) {
+  .ink-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+    transition:
+      stroke-dashoffset 1.3s linear,
+      opacity 0.01s;
+  }
+  .ink-gold,
+  .ink-details {
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  .ink-row--seen .ink-line {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  .ink-row--seen .ink-gold,
+  .ink-row--seen .ink-details {
+    opacity: 1;
+    transition-delay: 1.2s;
+  }
+  .ink-row > :nth-child(2) .ink-line {
+    transition-delay: 1.3s;
+  }
+  .ink-row > :nth-child(3) .ink-line {
+    transition-delay: 2.6s;
+  }
+  .ink-row--seen > :nth-child(2) :is(.ink-gold, .ink-details) {
+    transition-delay: 2.5s;
+  }
+  .ink-row--seen > :nth-child(3) :is(.ink-gold, .ink-details) {
+    transition-delay: 3.6s;
+  }
+}

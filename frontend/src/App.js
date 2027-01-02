@@ -11,6 +11,7 @@ import StudentProfile from "./components/Profile/StudentProfile";
 import ViewProfilePage from "./pages/ViewProfilePage";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import AuthLayout from "./components/auth/AuthLayout";
 import PrivateRoute from "./components/PrivateRoute";
 import Explore from "./pages/Explore";
 import Settings from "./pages/Settings";
@@ -47,11 +48,14 @@ function App() {
       <AssistantDock />
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/signup" element={<SignUp />} />
-        <Route path="/signin" element={<SignIn />} />
+        {/* One shared page, so the drawing carries on from form to form. */}
+        <Route element={<AuthLayout />}>
+          <Route path="/signup" element={<SignUp />} />
+          <Route path="/signin" element={<SignIn />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
+        </Route>
         <Route path="/settings" element={<PrivateRoute><Settings /> </PrivateRoute>}/>
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password/:token" element={<ResetPassword />} />
         <Route
           path="/home"
           element={

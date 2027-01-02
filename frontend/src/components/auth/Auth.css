@@ -1,0 +1,231 @@
+.auth-page {
+  --turn: 1s; /* the same as TURN in AuthLayout.js */
+  --desk: #f1ecdf;
+  --sheet: #fffdf8;
+  --edge: #ddd5c3;
+  --cover: #1b5635;
+  --shade: 60 48 24;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0.75rem;
+  overflow: hidden;
+  background: var(--desk) url("../../assets/leaf-shadows.png") center / cover no-repeat;
+}
+.dark .auth-page {
+  --desk: #17191b;
+  --sheet: #2b2e31;
+  --edge: #43474b;
+  --cover: #123d25;
+  --shade: 0 0 0;
+}
+
+/* Phones: one page, filling the screen. */
+.book {
+  position: relative;
+  display: grid;
+  flex: 1;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0.5rem auto 0;
+}
+.spread {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  padding: 2rem 1.5rem;
+  border-radius: 4px 14px 14px 4px;
+  background: linear-gradient(90deg, rgb(var(--shade) / 0.12), transparent 1.75rem) var(--sheet);
+  box-shadow: 3px 3px 0 -1px var(--edge), 0 12px 30px rgb(var(--shade) / 0.18);
+  transform-origin: left;
+  backface-visibility: hidden;
+}
+.page-number {
+  display: none;
+}
+.leaving.forward,
+.arriving.back {
+  z-index: 2;
+}
+.leaving.forward {
+  animation: turn-left var(--turn) ease-in-out both;
+}
+.arriving.back {
+  animation: turn-left var(--turn) ease-in-out reverse both;
+}
+/* The perspective is part of the turn, so every page bends around the spine. */
+@keyframes turn-left {
+  from {
+    transform: perspective(2400px) rotateY(0);
+  }
+  to {
+    transform: perspective(2400px) rotateY(-180deg);
+  }
+}
+@keyframes turn-right {
+  from {
+    transform: perspective(2400px) rotateY(0);
+  }
+  to {
+    transform: perspective(2400px) rotateY(180deg);
+  }
+}
+
+/* Wider screens: an open book. The title is on the left page, the form on the right. */
+@media (min-width: 860px) {
+  .auth-page {
+    padding: 1.25rem 1.5rem 2rem;
+  }
+  .book {
+    flex: none;
+    grid-template-rows: minmax(37rem, auto);
+    max-width: 62rem;
+    margin: auto;
+    border-radius: 12px;
+    background: var(--cover);
+    padding: 10px 12px;
+    box-shadow: 0 2px 4px rgb(var(--shade) / 0.3), 0 30px 60px -10px rgb(var(--shade) / 0.35);
+  }
+  .spread,
+  .leaving.forward,
+  .arriving.back {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    padding: 0;
+    z-index: auto;
+    background: none;
+    box-shadow: none;
+    backface-visibility: visible;
+    animation: none;
+  }
+  .page {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    padding: 3rem;
+    backface-visibility: hidden;
+  }
+  .page-left {
+    transform-origin: right;
+    border-radius: 5px 0 0 5px;
+    background: linear-gradient(270deg, rgb(var(--shade) / 0.2), rgb(var(--shade) / 0.05) 1.5rem, transparent 5rem) var(--sheet);
+    box-shadow: inset 1px 0 var(--edge), inset 3px 0 var(--sheet), inset 4px 0 var(--edge);
+  }
+  .page-right {
+    transform-origin: left;
+    border-radius: 0 5px 5px 0;
+    background: linear-gradient(90deg, rgb(var(--shade) / 0.2), rgb(var(--shade) / 0.05) 1.5rem, transparent 5rem) var(--sheet);
+    box-shadow: inset -1px 0 var(--edge), inset -3px 0 var(--sheet), inset -4px 0 var(--edge);
+  }
+  .page-number {
+    display: block;
+    position: absolute;
+    bottom: 1.25rem;
+    font-size: 0.8125rem;
+    color: color-mix(in srgb, var(--ink) 65%, transparent);
+  }
+  .page-left .page-number {
+    left: 3rem;
+  }
+  .page-right .page-number {
+    right: 3rem;
+  }
+
+  /* One sheet of paper: the old page is its front, the new one its back. */
+  .leaving.forward .page-right,
+  .arriving.forward .page-left,
+  .leaving.back .page-left,
+  .arriving.back .page-right {
+    z-index: 2;
+  }
+  .leaving.forward .page-right {
+    animation: turn-left var(--turn) ease-in-out both;
+  }
+  .arriving.forward .page-left {
+    animation: turn-right var(--turn) ease-in-out reverse both;
+  }
+  .leaving.back .page-left {
+    animation: turn-right var(--turn) ease-in-out both;
+  }
+  .arriving.back .page-right {
+    animation: turn-left var(--turn) ease-in-out reverse both;
+  }
+  /* The sheet darkens as it lifts out of the light. */
+  .page::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--shade));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .leaving.forward .page-right::after,
+  .arriving.forward .page-left::after,
+  .leaving.back .page-left::after,
+  .arriving.back .page-right::after {
+    animation: turn-shade var(--turn) ease-in-out;
+  }
+}
+@keyframes turn-shade {
+  50% {
+    opacity: 0.16;
+  }
+}
+
+/* A field is a ruled line on the page; the ink runs along it when you're there. */
+.ink-field {
+  position: relative;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.ink-field::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #15803d;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s ease-out;
+}
+.dark .ink-field::after {
+  background: #4ade80;
+}
+.ink-field:focus-within::after {
+  transform: scaleX(1);
+}
+.ink-field input {
+  width: 100%;
+  height: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.0625rem; /* under 16px, iPhones zoom in */
+  outline: none;
+}
+.ink-field input::placeholder {
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+}
+/* Keep the browser's own fill color off the paper. */
+.ink-field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 100px var(--sheet) inset;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaving {
+    display: none !important;
+  }
+  .auth-page *,
+  .auth-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
