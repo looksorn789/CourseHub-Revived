@@ -511,15 +511,3 @@ class Forum:
 
         except Exception as e:
             return False, f"Error updating member role: {str(e)}"
-
-    def delete_forum(self, forum_id: str) -> Tuple[bool, Optional[str]]:
-        """Permanently delete a forum"""
-        try:
-            result = self.collection.delete_one({"_id": ObjectId(forum_id)})
-            if result.deleted_count == 0:
-                return False, "Forum not found"
-            return True, None
-
-        except Exception as e:
-            current_app.logger.error(f"Error deleting forum: {str(e)}")
-            return False, f"Error deleting forum: {str(e)}"

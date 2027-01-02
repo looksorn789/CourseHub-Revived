@@ -96,14 +96,15 @@ api.interceptors.response.use(
         console.error("Resource not found:", error.response.data);
         return Promise.reject(
           new Error(
-            error.response.data.message ||
+            error.response.data?.message ||
+              error.response.data?.error ||
               "The requested resource was not found.",
           ),
         );
 
       case 409:
         return Promise.reject(
-          new Error(error.response.data?.message || "This already exists."),
+          new Error(error.response.data?.message || error.response.data?.error || "This already exists."),
         );
 
       case 422:
@@ -115,7 +116,10 @@ api.interceptors.response.use(
       case 429:
         console.error("Too many requests:", error.response.data);
         return Promise.reject(
-          new Error("Too many requests. Please try again later."),
+          new Error(
+            error.response.data?.message ||
+              "Too many requests. Please try again later.",
+          ),
         );
 
       case 500:

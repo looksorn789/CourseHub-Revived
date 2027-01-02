@@ -50,6 +50,10 @@ const FAQ = [
         q: "How do I leave a channel?",
         a: "Press the Joined button on the channel page or its Explore card. Owners can't leave their own channel.",
       },
+      {
+        q: "How do I delete a channel?",
+        a: "Only its owner can. Open the channel, choose Edit Channel, then Delete. This removes every post, comment and photo in it and can't be undone.",
+      },
     ],
   },
   {
@@ -109,6 +113,10 @@ const FAQ = [
       {
         q: "Who can see posts in private channels?",
         a: "Only members of that channel. Those posts don't appear in other people's feeds, search or tag pages, and they can only be shared into chats where everyone is a member.",
+      },
+      {
+        q: "Can I hide my profile information?",
+        a: "Yes. Under Privacy in Settings, choose whether everyone, only friends or only you can see your bio, education, interests and number of friends. You can also turn off showing up in search. Your email and GPA are never shown to anyone else.",
       },
       {
         q: "How do I delete my account?",

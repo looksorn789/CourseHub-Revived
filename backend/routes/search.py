@@ -10,18 +10,11 @@ from models.forum import ForumStatus, ForumVisibility
 from models.post import Post
 from utils.cache import hidden_forums as hidden_forums_cache
 from utils.helpers import get_user_id, serialize_mongo_doc
+from utils.privacy import findable_query, friend_ids, people_search_query, person
 
 search_bp = Blueprint("search_bp", __name__)
 
-USER_FIELDS = {
-    "username": 1,
-    "created_at": 1,
-    "profile.first_name": 1,
-    "profile.last_name": 1,
-    "profile.major": 1,
-    "profile.school": 1,
-    "profile.avatar_config": 1,
-}
+USER_FIELDS = {"username": 1, "created_at": 1, "profile": 1, "privacy": 1}
 FORUM_FIELDS = {"name": 1, "slug": 1, "category": 1, "member_count": 1, "avatar_url": 1, "created_at": 1}
 
 
@@ -43,10 +36,12 @@ def hidden_forum_ids(db, user_id):
     ])
 
 
-def _visible_forums_query(user_id):
+def visible_forums_query(user_id):
+    """Active channels the user may see; None (signed out) sees public ones."""
+    public = {"visibility": {"$ne": ForumVisibility.PRIVATE.value}}
     return {
         "status": ForumStatus.ACTIVE.value,
-        "$or": [{"visibility": {"$ne": ForumVisibility.PRIVATE.value}}, {"members.user_id": user_id}],
+        "$or": [public, {"members.user_id": user_id}] if user_id else [public],
     }
 
 
@@ -66,14 +61,16 @@ def suggestions():
         if not user_id:
             return jsonify({"success": False, "error": "User not found"}), 404
         db = current_app.db
+        friends = friend_ids(db, user_id)
         results = _run_parallel(
-            people=lambda: list(
-                db["users"].find(
-                    {"profile_completed": True, "_id": {"$ne": ObjectId(user_id)}}, USER_FIELDS
+            people=lambda: [
+                person(u, user_id, friends)
+                for u in db["users"].find(
+                    {"$and": [findable_query(user_id, friends), {"_id": {"$ne": ObjectId(user_id)}}]}, USER_FIELDS
                 ).sort("created_at", -1).limit(6)
-            ),
+            ],
             channels=lambda: list(
-                db["forums"].find(_visible_forums_query(user_id), FORUM_FIELDS)
+                db["forums"].find(visible_forums_query(user_id), FORUM_FIELDS)
                 .sort("created_at", -1).limit(8)
             ),
         )
@@ -102,6 +99,7 @@ def search():
         db = current_app.db
         pattern = {"$regex": re.escape(query_text), "$options": "i"}
         post_model = Post(db, current_app.supabase)
+        friends = friend_ids(db, user_id)
 
         def find_posts():
             hidden = hidden_forum_ids(db, user_id)
@@ -118,26 +116,16 @@ def search():
             return posts
 
         results = _run_parallel(
-            people=lambda: list(
-                db["users"].find(
-                    {
-                        "profile_completed": True,
-                        "$or": [
-                            {"username": pattern},
-                            {"profile.first_name": pattern},
-                            {"profile.last_name": pattern},
-                            {"profile.major": pattern},
-                            {"profile.school": pattern},
-                        ],
-                    },
-                    USER_FIELDS,
-                ).sort("created_at", -1).limit(limit)
-            ),
+            people=lambda: [
+                person(u, user_id, friends)
+                for u in db["users"].find(people_search_query(query_text, user_id, friends), USER_FIELDS)
+                .sort("created_at", -1).limit(limit)
+            ],
             channels=lambda: list(
                 db["forums"].find(
                     {
                         "$and": [
-                            _visible_forums_query(user_id),
+                            visible_forums_query(user_id),
                             {"$or": [
                                 {"name": pattern},
                                 {"description": pattern},

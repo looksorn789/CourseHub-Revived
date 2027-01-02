@@ -5,6 +5,14 @@ from bson import ObjectId
 from flask import current_app
 import bleach
 from pymongo import ASCENDING, DESCENDING, IndexModel
+from utils.privacy import BASIC_FIELDS
+
+
+def basic_profile(user: Dict) -> Dict:
+    """Name and avatar, which is all a comment shows of its author."""
+    profile = user.get("profile") or {}
+    return {field: profile.get(field) for field in BASIC_FIELDS}
+
 
 class CommentStatus(Enum):
     ACTIVE = "active"
@@ -136,7 +144,7 @@ class Comment:
                     "user_info": {
                         "id": "$user._id",
                         "username": "$user.username",
-                        "profile": "$user.profile"
+                        "profile": {field: f"$user.profile.{field}" for field in BASIC_FIELDS}
                     }
                 }}
             ]
@@ -225,7 +233,7 @@ class Comment:
                     if user:
                         response_data["user_info"] = {
                             "username": user.get("username"),
-                            "profile": user.get("profile")
+                            "profile": basic_profile(user)
                         }
 
                     current_app.logger.debug(f"Successfully created comment: {response_data}")
@@ -292,7 +300,7 @@ class Comment:
                             "metadata": 1,
                             "user_info": {
                                 "username": "$user.username",
-                                "profile": "$user.profile"
+                                "profile": {field: f"$user.profile.{field}" for field in BASIC_FIELDS}
                             }
                         }}
                     ],
@@ -319,7 +327,7 @@ class Comment:
                     "metadata": 1,
                     "user_info": {
                         "username": "$user.username",
-                        "profile": "$user.profile"
+                        "profile": {field: f"$user.profile.{field}" for field in BASIC_FIELDS}
                     },
                     "replies": 1
                 }}
@@ -337,9 +345,9 @@ class Comment:
 
             # Convert ObjectIds to strings
             for comment in comments:
-                self._convert_ids_to_strings(comment)
-                for reply in comment.get("replies", []):
-                    self._convert_ids_to_strings(reply)
+                for item in (comment, *comment.get("replies", [])):
+                    self._convert_ids_to_strings(item)
+                    item.get("metadata", {}).pop("original_content", None)
 
             return comments, total
 
@@ -401,70 +409,6 @@ class Comment:
             current_app.logger.error(f"Error updating comment/reply: {str(e)}")
             return None, str(e)
 
-    def delete_comment(
-        self,
-        comment_id: str,
-        user_id: str
-    ) -> Tuple[bool, Optional[str]]:
-        """Delete a comment/reply and its associated content"""
-        try:
-            with self.collection.database.client.start_session() as session:
-                with session.start_transaction():
-                    # Find and validate ownership
-                    comment = self.collection.find_one({
-                        "_id": ObjectId(comment_id),
-                        "user_id": ObjectId(user_id),
-                        "status": "active"
-                    }, session=session)
-
-                    if not comment:
-                        return False, "Comment not found or unauthorized"
-
-                    is_reply = bool(comment.get("parent_id"))
-
-                    if is_reply:
-                        # Delete single reply
-                        self.collection.delete_one({"_id": ObjectId(comment_id)}, session=session)
-
-                        # Update parent's reply count
-                        self.collection.update_one(
-                            {"_id": comment["parent_id"]},
-                            {
-                                "$inc": {"reply_count": -1},
-                                "$set": {"updated_at": datetime.utcnow()}
-                            },
-                            session=session
-                        )
-                    else:
-                        # Delete comment and all its replies
-                        self.collection.delete_many({
-                            "$or": [
-                                {"_id": ObjectId(comment_id)},
-                                {"parent_id": ObjectId(comment_id)}
-                            ]
-                        }, session=session)
-
-                        # Update post's comment count
-                        posts_collection = self.collection.database.get_collection('posts')
-                        posts_collection.update_one(
-                            {"_id": comment["post_id"]},
-                            {
-                                "$inc": {"comment_count": -1},
-                                "$set": {"updated_at": datetime.utcnow()}
-                            },
-                            session=session
-                        )
-
-                    # Delete associated likes
-                    likes_collection = self.collection.database.get_collection('comment_likes')
-                    likes_collection.delete_many({"comment_id": ObjectId(comment_id)}, session=session)
-
-                    return True, None
-
-        except Exception as e:
-            current_app.logger.error(f"Error deleting comment/reply: {str(e)}")
-            return False, str(e)
-
     def _format_comment_response(self, comment: Dict) -> Dict:
         """Helper method to format comment/reply response"""
         response = {
@@ -474,7 +418,7 @@ class Comment:
             "created_at": comment["created_at"],
             "updated_at": comment["updated_at"],
             "likes": comment["likes"],
-            "metadata": comment["metadata"],
+            "metadata": {k: v for k, v in comment["metadata"].items() if k != "original_content"},
         }
 
         if comment.get("parent_id"):
@@ -489,7 +433,7 @@ class Comment:
         if user:
             response["user_info"] = {
                 "username": user.get("username"),
-                "profile": user.get("profile")
+                "profile": basic_profile(user)
             }
 
         return response

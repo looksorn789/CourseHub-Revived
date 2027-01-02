@@ -1,11 +1,12 @@
 import logging
-import random
 import re
-import string
+import secrets
 import datetime
 
 from flask import Blueprint, request, jsonify, current_app
+from chat_socket import disconnect_user
 from utils.account_deletion import erase_user_data
+from utils.auth_security import code_emails, end_sessions, password_attempts
 from utils.cache import hidden_forums as hidden_forums_cache
 from utils.cache import popular_tags as popular_tags_cache
 from utils.cache import user_ids as user_id_cache
@@ -20,13 +21,17 @@ from pymongo.errors import PyMongoError
 
 from models.user import UserModel
 
-from itsdangerous import URLSafeTimedSerializer
+from itsdangerous import BadData, URLSafeTimedSerializer
 
 auth_bp = Blueprint("auth_bp", __name__)
 
 CODE_LIFETIME = datetime.timedelta(minutes=10)
 # Asking again sooner than this doesn't send another email.
 CODE_RESEND_DELAY = datetime.timedelta(seconds=60)
+# Wrong guesses before a code stops working and a new one is needed.
+MAX_CODE_ATTEMPTS = 5
+# HTTP status for each _authenticate outcome.
+AUTH_STATUS = {"ok": 200, "unverified": 403, "invalid": 401, "limited": 429, "error": 500}
 
 
 def _clean_email(data):
@@ -35,7 +40,7 @@ def _clean_email(data):
 
 
 def _new_verification_code():
-    code = "".join(random.choices(string.digits, k=6))
+    code = f"{secrets.randbelow(10**6):06d}"
     return code, datetime.datetime.utcnow() + CODE_LIFETIME
 
 
@@ -43,13 +48,19 @@ def _authenticate(user, email, password):
     """Check the password with Supabase. Returns (outcome, body).
 
     Outcomes: "ok" (body is the session), "unverified" (right password, email
-    not confirmed yet), "invalid" (wrong password) and "error". Supabase checks
-    the password first, so "unverified" is only ever told to the owner.
+    not confirmed yet), "invalid" (wrong password), "limited" (too many wrong
+    passwords lately) and "error". Supabase checks the password first, so
+    "unverified" is only ever told to the owner.
     """
+    if not password_attempts.allow(email):
+        return "limited", {
+            "message": "Too many sign-in attempts. Please wait 15 minutes and try again."
+        }
     try:
         response = current_app.supabase.auth.sign_in_with_password(
             {"email": email, "password": password}
         )
+        password_attempts.reset(email)
         return "ok", {
             "jwt_token": response.session.access_token,
             "user_id": str(user["_id"]),
@@ -60,15 +71,18 @@ def _authenticate(user, email, password):
     except AuthApiError as e:
         if e.status == 400:
             if e.code == "email_not_confirmed" or "not confirmed" in e.message.lower():
+                password_attempts.reset(email)
                 return "unverified", {
                     "code": "email_not_verified",
                     "message": "Please verify your email to continue.",
                 }
             return "invalid", {"message": "Incorrect email or password."}
         print(f"Error in sign-in process: {e}")
+        password_attempts.undo(email)
         return "error", {"message": str(e)}
     except Exception as e:
         print(f"Error in sign-in process: {e}")
+        password_attempts.undo(email)
         return "error", {"message": str(e)}
 
 
@@ -91,12 +105,8 @@ def signup():
     if existing_user:
         # Same email and password: carry on with the account they already have.
         outcome, body = _authenticate(existing_user, email, password)
-        if outcome == "ok":
-            return jsonify(body), 200
-        if outcome == "unverified":
-            return jsonify(body), 403
-        if outcome == "error":
-            return jsonify(body), 500
+        if outcome != "invalid":
+            return jsonify(body), AUTH_STATUS[outcome]
         return (
             jsonify(
                 {
@@ -121,6 +131,8 @@ def signup():
             ),
             400,
         )
+    if user_model.username_taken(username):
+        return jsonify({"message": "That username is already taken"}), 409
 
     verification_code, verification_code_expiry = _new_verification_code()
 
@@ -263,14 +275,34 @@ def verify_email():
     if user.get("verified"):
         return jsonify({"message": "Email already verified"}), 400
 
+    # Count the try before checking it, so parallel guesses can't get past the
+    # limit. Kept in the database so a restart doesn't give more guesses.
+    try:
+        user = user_collection.find_one_and_update(
+            {
+                "_id": user["_id"],
+                "verification_attempts": {"$not": {"$gte": MAX_CODE_ATTEMPTS}},
+            },
+            {"$inc": {"verification_attempts": 1}},
+        )
+    except PyMongoError as e:
+        print("Error updating MongoDB:", str(e))
+        return jsonify({"message": "Database error"}), 500
+    if not user:
+        return (
+            jsonify({"message": "Too many wrong codes. Please send a new code."}),
+            429,
+        )
+
     # Check if the verification code matches
-    if user.get("verification_code") != code:
-        print("Invalid verification code. Expected:", user.get("verification_code"))
+    expected_code = user.get("verification_code")
+    if not expected_code or not secrets.compare_digest(
+        expected_code.encode(), str(code).encode()
+    ):
         return jsonify({"message": "Invalid verification code"}), 400
 
     # Check if the verification code has expired
-    if datetime.datetime.utcnow() > user.get("verification_code_expiry"):
-        print("Verification code expired.")
+    if datetime.datetime.utcnow() > user["verification_code_expiry"]:
         return jsonify({"message": "Verification code expired"}), 400
 
     # Update user's email confirmation in Supabase
@@ -322,6 +354,7 @@ def verify_email():
                 "$unset": {
                     "verification_code": "",
                     "verification_code_expiry": "",
+                    "verification_attempts": "",
                 },
             },
         )
@@ -349,12 +382,10 @@ def resend_verification():
         return jsonify({"message": "User not found"}), 404
 
     outcome, body = _authenticate(user, email, password)
-    if outcome == "ok":  # already verified: just sign them in
-        return jsonify(body), 200
     if outcome == "invalid":
-        return jsonify(body), 403
-    if outcome == "error":
-        return jsonify(body), 500
+        return jsonify(body), 403  # not 401, which the site reads as signed out
+    if outcome != "unverified":  # "ok" means already verified: just sign them in
+        return jsonify(body), AUTH_STATUS[outcome]
 
     old_expiry = user.get("verification_code_expiry")
     if (
@@ -362,10 +393,15 @@ def resend_verification():
         and old_expiry
         and old_expiry - datetime.datetime.utcnow() > CODE_LIFETIME - CODE_RESEND_DELAY
     ):
+        if user.get("verification_attempts", 0) >= MAX_CODE_ATTEMPTS:
+            return jsonify({"message": "Please wait a minute, then send a new code."}), 429
         return jsonify({"message": "We just sent you a code. Check your email."}), 200
 
+    if not code_emails.allow(email):
+        return jsonify({"message": "Too many codes sent. Please try again in an hour."}), 429
     code, expiry = _new_verification_code()
     if not send_verification_email(email, code):
+        code_emails.undo(email)
         return jsonify({"message": "Failed to send verification email"}), 500
     users.update_one(
         {"_id": user["_id"]},
@@ -374,6 +410,7 @@ def resend_verification():
                 "verified": False,
                 "verification_code": code,
                 "verification_code_expiry": expiry,
+                "verification_attempts": 0,
             }
         },
     )
@@ -397,23 +434,38 @@ def signin():
         return jsonify({"message": "User not found"}), 404
 
     outcome, body = _authenticate(user, email, password)
-    status = {"ok": 200, "unverified": 403, "invalid": 401}.get(outcome, 500)
-    return jsonify(body), status
+    return jsonify(body), AUTH_STATUS[outcome]
 
 
 def generate_reset_token(email):
+    """A signed reset token. Saving its id makes earlier links stop working."""
+    reset_id = secrets.token_urlsafe(16)
+    current_app.db["users"].update_one(
+        {"email": email}, {"$set": {"password_reset_id": reset_id}}
+    )
     serializer = URLSafeTimedSerializer(current_app.config["SECRET_KEY"])
-    return serializer.dumps(email, salt="password-reset-salt")
+    return serializer.dumps([email, reset_id], salt="password-reset-salt")
 
 
 def verify_reset_token(token, expiration=3600):
+    """(email, reset id) from a token, or None if it's invalid or expired."""
     serializer = URLSafeTimedSerializer(current_app.config["SECRET_KEY"])
     try:
-        email = serializer.loads(token, salt="password-reset-salt", max_age=expiration)
-        return email
-    except Exception as e:
+        email, reset_id = serializer.loads(
+            token, salt="password-reset-salt", max_age=expiration
+        )
+        return email, reset_id
+    except (BadData, ValueError) as e:  # ValueError: link from before reset ids
         logging.error("Error verifying reset token: %s", str(e))
         return None
+
+
+def _restore_reset_link(user, reset_id):
+    """Let the link be used again after a reset that didn't go through."""
+    current_app.db["users"].update_one(
+        {"_id": user["_id"], "password_reset_id": {"$exists": False}},
+        {"$set": {"password_reset_id": reset_id}},
+    )
 
 
 @auth_bp.route("/request-reset-password", methods=["POST"])
@@ -482,25 +534,19 @@ def reset_password(token):
         return jsonify({"message": "Password is required"}), 400
 
     # Verify the token
-    email = verify_reset_token(token)
-
-    if not email:
+    verified = verify_reset_token(token)
+    if not verified:
         return jsonify({"message": "Invalid or expired token"}), 400
+    email, reset_id = verified
 
-    # Find user in MongoDB
-    user_model = UserModel(current_app.db, current_app.supabase)
-    user = user_model.find_by_email(email)
-
-    if not user:
-        return jsonify({"message": "User not found"}), 404
-
-    # Hash the new password
-    hashed_password = generate_password_hash(new_password).decode("utf-8")
-
-    # Update password in MongoDB
-    user_model.collection.update_one(
-        {"email": email}, {"$set": {"password": hashed_password}}
+    # Use up the link in one step, so it can't work twice even in parallel.
+    users = current_app.db["users"]
+    user = users.find_one_and_update(
+        {"email": email, "password_reset_id": reset_id},
+        {"$unset": {"password_reset_id": ""}},
     )
+    if not user:
+        return jsonify({"message": "This link was already used or replaced by a newer one"}), 400
 
     # Update password in Supabase
     try:
@@ -525,6 +571,7 @@ def reset_password(token):
 
         if response.status_code != 200:
             logging.error("Error updating password in Supabase: %s", response.text)
+            _restore_reset_link(user, reset_id)
             return (
                 jsonify(
                     {
@@ -537,12 +584,23 @@ def reset_password(token):
 
     except requests.exceptions.RequestException as e:
         logging.error("Error during Supabase request: %s", str(e))
+        _restore_reset_link(user, reset_id)
         return (
             jsonify(
                 {"message": "Error updating password in Supabase", "details": str(e)}
             ),
             500,
         )
+
+    # Sign out everywhere, in case someone else knew the old password.
+    end_sessions(supabase_user_id)
+    disconnect_user(str(user["_id"]))
+    password_attempts.reset(email)
+
+    users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"password": generate_password_hash(new_password).decode("utf-8")}},
+    )
 
     return jsonify({"message": "Password reset successfully"}), 200
 

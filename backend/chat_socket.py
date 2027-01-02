@@ -11,6 +11,7 @@ from flask_jwt_extended import decode_token
 from flask_socketio import SocketIO, emit, join_room, leave_room
 
 from models.chat import Chat
+from utils.auth_security import is_session_ended
 from utils.helpers import get_user_id
 
 socketio = SocketIO()
@@ -35,6 +36,14 @@ def init_realtime(app):
     socketio.init_app(app, cors_allowed_origins=sorted(origins), async_mode="threading")
 
 
+def disconnect_user(user_id) -> None:
+    """Close all of a user's open chat connections."""
+    with _clients_lock:
+        sids = [sid for sid, client in _clients.items() if client["user_id"] == user_id]
+    for sid in sids:
+        socketio.server.disconnect(sid, namespace="/")
+
+
 def _client():
     with _clients_lock:
         return _clients.get(request.sid)
@@ -47,8 +56,11 @@ def on_connect(auth):
     if not token:
         return False
     try:
-        identity = decode_token(token)["sub"]
+        claims = decode_token(token)
+        identity = claims["sub"]
     except Exception:
+        return False
+    if is_session_ended(claims):
         return False
     user_id = get_user_id(identity)
     if not user_id:

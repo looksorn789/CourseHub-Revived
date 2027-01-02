@@ -88,6 +88,16 @@ export const editUserProfile = async (profileData) => {
   }
 };
 
+// settings: only the ones to change, e.g. { education: "friends" }.
+export const updatePrivacy = async (settings) => {
+  try {
+    await api.patch("/api/profile/privacy", settings);
+    return { error: null };
+  } catch (error) {
+    return { error: error.response?.data?.error || error.message };
+  }
+};
+
   export const searchUsers = async (query) => {
     try {
       const response = await api.get(`/api/profile/users/search?q=${encodeURIComponent(query)}`);

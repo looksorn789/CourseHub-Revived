@@ -1,4 +1,5 @@
 import logging
+import certifi
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
@@ -17,6 +18,7 @@ from routes.friends import friends_bp
 from routes.search import search_bp
 from routes.messages import messages_bp
 from chat_socket import init_realtime, socketio
+from utils.auth_security import is_session_ended
 
 
 logging.basicConfig(level=logging.INFO)
@@ -78,6 +80,19 @@ def setup_jwt(app):
             401,
         )
 
+    @jwt.token_in_blocklist_loader
+    def session_ended_callback(jwt_header, jwt_payload):  # pylint: disable=unused-argument
+        return is_session_ended(jwt_payload)
+
+    @jwt.revoked_token_loader
+    def revoked_token_callback(
+        jwt_header, jwt_payload
+    ):  # pylint: disable=unused-argument
+        return (
+            jsonify({"error": "session_ended", "message": "Please sign in again"}),
+            401,
+        )
+
     @jwt.invalid_token_loader
     def invalid_token_callback(error_string):  # pylint: disable=unused-argument
         return jsonify({"error": "invalid_token", "message": "Invalid token"}), 422
@@ -99,7 +114,7 @@ def setup_mongodb(app):
         client = MongoClient(
             app.config["MONGO_URI"],
             tls=True,
-            tlsAllowInvalidCertificates=True,
+            tlsCAFile=certifi.where(),
             serverSelectionTimeoutMS=5000,
         )
         client.server_info()

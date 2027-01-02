@@ -203,14 +203,17 @@ export default function ProfileView() {
                 <Chips items={certifications} icon={BadgeCheck} />
               </SideCard>
             )}
-            <SideCard title="Connections">
-              <div className="flex items-center gap-3">
-                <span className="text-3xl font-bold text-gray-900">{friendship?.friend_count ?? "–"}</span>
-                <span className="text-sm text-gray-500">
-                  {friendship?.friend_count === 1 ? "Friend" : "Friends"}
-                </span>
-              </div>
-            </SideCard>
+            {/* null: this person hides their number of friends */}
+            {friendship?.friend_count !== null && (
+              <SideCard title="Connections">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-bold text-gray-900">{friendship?.friend_count ?? "–"}</span>
+                  <span className="text-sm text-gray-500">
+                    {friendship?.friend_count === 1 ? "Friend" : "Friends"}
+                  </span>
+                </div>
+              </SideCard>
+            )}
             {!interests.length && !awards.length && !clubs.length && !certifications.length && (
               <SideCard title="About">
                 <p className="flex items-center gap-2 text-sm text-gray-500">

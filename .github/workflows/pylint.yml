@@ -27,4 +27,4 @@ jobs:
         pip install -r backend/requirements.txt
     - name: Analysing the code with pylint
       run: |
-        pylint --rcfile=backend/.pylintrc --ignore=venv backend/
+        pylint --rcfile=backend/.pylintrc --ignore=venv,tests backend/

@@ -63,6 +63,3 @@ class PostReactions:
         previous = self.collection.find_one_and_delete({"post_id": post_id, "user_id": user_id})
         inc = {f"reaction_counts.{previous['type']}": -1} if previous else {}
         return self._counts(post_id, inc), None
-
-    def delete_for_post(self, post_id: ObjectId) -> None:
-        self.collection.delete_many({"post_id": post_id})

@@ -10,7 +10,9 @@ from models.post_reaction import REACTION_TYPES, PostReactions
 from models.saved_post import SavedPosts
 from models.forum import ForumStatus, ForumVisibility
 from models.friend_request import RequestStatus
+from routes.forum import visible_forum
 from routes.search import hidden_forum_ids
+from utils.cleanup import delete_posts, update_shares
 from utils.cache import popular_tags as popular_tags_cache
 from utils.helpers import serialize_mongo_doc, get_user_id
 from utils.storage import POST_IMAGE_BUCKET, read_image_upload, remove_images, upload_image
@@ -26,6 +28,8 @@ def create_post(forum_id):
         user_id = get_user_id(get_jwt_identity())
         if not user_id:
             return jsonify({"success": False, "error": "User not found"}), 404
+        if not visible_forum(forum_id, user_id):
+            return jsonify({"success": False, "error": "Forum not found"}), 404
 
         # Get and validate request data
         data = request.get_json()
@@ -126,6 +130,28 @@ def get_post(post_id):
         return jsonify({"success": False, "error": "Error retrieving post"}), 500
 
 
+def clean_post_edit(data):
+    """(fields to save, None) or (None, error)."""
+    update_data = {}
+    if "title" in data:
+        update_data["title"] = bleach.clean(str(data["title"]).strip())
+    if "content" in data:
+        update_data["content"] = bleach.clean(
+            str(data["content"]).strip(),
+            tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
+            strip=True
+        )
+    if "type" in data:
+        update_data["type"] = str(data["type"]).strip()
+        if update_data["type"] not in [t.value for t in PostType]:
+            return None, f"Type must be one of: {', '.join(t.value for t in PostType)}"
+    if "tags" in data:
+        if not isinstance(data["tags"], list):
+            return None, "Tags must be a list"
+        update_data["tags"] = [bleach.clean(str(tag)) for tag in data["tags"]][:5]
+    return update_data, None
+
+
 @post_bp.route("/<post_id>", methods=["PUT", "PATCH"])
 @jwt_required()
 def update_post(post_id):
@@ -156,6 +182,9 @@ def update_post(post_id):
                 "success": False,
                 "error": "Unauthorized to update this post"
             }), 403
+        # E.g. they left a private channel: they can delete it, not add to it.
+        if not visible_post(post_id, user_id):
+            return jsonify({"success": False, "error": "Post not found"}), 404
 
         # Get and validate request data
         data = request.get_json()
@@ -166,25 +195,9 @@ def update_post(post_id):
                 "details": "Request body is empty"
             }), 400
 
-        # Clean input data
-        update_data = {}
-        if "title" in data:
-            update_data["title"] = bleach.clean(str(data["title"]).strip())
-        if "content" in data:
-            update_data["content"] = bleach.clean(
-                str(data["content"]).strip(),
-                tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
-                strip=True
-            )
-        if "type" in data:
-            post_type = str(data["type"]).strip()
-            if post_type not in [t.value for t in PostType]:
-                return jsonify({
-                    "success": False,
-                    "error": "Invalid post type",
-                    "details": f"Type must be one of: {', '.join(t.value for t in PostType)}"
-                }), 400
-            update_data["type"] = post_type
+        update_data, error = clean_post_edit(data)
+        if error:
+            return jsonify({"success": False, "error": error, "details": error}), 400
 
         # Update post
         success, error = post_model.update_post(post_id, update_data, user_id)
@@ -195,6 +208,9 @@ def update_post(post_id):
                 "error": "Failed to update post",
                 "details": error
             }), 400
+
+        update_shares(current_app.db, post["_id"])
+        popular_tags_cache.clear()
 
         # Get updated post
         updated_post = post_model.find_by_id(post_id)
@@ -273,19 +289,9 @@ def delete_post(post_id):
                 "error": "Unauthorized to delete this post"
             }), 403
 
-        # Delete post
-        success, error = post_model.delete_post(post_id)
-        if success:
-            remove_images(POST_IMAGE_BUCKET, post.get("images", []))
-            PostReactions(current_app.db).delete_for_post(post["_id"])
-            SavedPosts(current_app.db).delete_for_post(post["_id"])
-
-        if not success:
-            return jsonify({
-                "success": False,
-                "error": "Failed to delete post",
-                "details": error
-            }), 400
+        # With its photos, comments, reactions, saves and chat shares.
+        delete_posts(current_app.db, {"_id": post["_id"]})
+        popular_tags_cache.clear()
 
         return jsonify({
             "success": True,
@@ -319,7 +325,7 @@ def _own_post_or_error(post_id):
     return post, None
 
 
-def _visible_post(post_id, user_id):
+def visible_post(post_id, user_id):
     """The post if the user may see it (not in a hidden forum), else None."""
     try:
         oid = ObjectId(post_id)
@@ -342,7 +348,7 @@ def react_to_post(post_id):
         reaction = str((request.get_json(silent=True) or {}).get("type") or "")
         if reaction not in REACTION_TYPES:
             return jsonify({"success": False, "error": "Unknown reaction"}), 400
-        post = _visible_post(post_id, user_id)
+        post = visible_post(post_id, user_id)
         if not post:
             return jsonify({"success": False, "error": "Post not found"}), 404
         counts, mine = PostReactions(current_app.db).react(post["_id"], ObjectId(user_id), reaction)
@@ -359,7 +365,7 @@ def remove_post_reaction(post_id):
         user_id = get_user_id(get_jwt_identity())
         if not user_id:
             return jsonify({"success": False, "error": "User not found"}), 404
-        post = _visible_post(post_id, user_id)
+        post = visible_post(post_id, user_id)
         if not post:
             return jsonify({"success": False, "error": "Post not found"}), 404
         counts, mine = PostReactions(current_app.db).remove(post["_id"], ObjectId(user_id))
@@ -379,7 +385,7 @@ def save_post(post_id):
             return jsonify({"success": False, "error": "User not found"}), 404
         saving = request.method == "PUT"
         # Removing works even if the channel has since become private.
-        if saving and not _visible_post(post_id, user_id):
+        if saving and not visible_post(post_id, user_id):
             return jsonify({"success": False, "error": "Post not found"}), 404
         saved_posts = SavedPosts(current_app.db)
         change = saved_posts.save if saving else saved_posts.remove
@@ -463,6 +469,7 @@ def upload_post_image(post_id):
             remove_images(POST_IMAGE_BUCKET, [image_url])
             return jsonify({"success": False, "error": f"A post can have up to {MAX_POST_IMAGES} photos"}), 400
 
+        update_shares(current_app.db, post["_id"])
         images = collection.find_one({"_id": post["_id"]}, {"images": 1}).get("images", [])
         return jsonify({"success": True, "image_url": image_url, "images": images}), 201
 
@@ -489,6 +496,7 @@ def delete_post_image(post_id):
             {"$pull": {"images": image_url}, "$set": {"updated_at": datetime.utcnow()}},
         )
         remove_images(POST_IMAGE_BUCKET, [image_url])
+        update_shares(current_app.db, post["_id"])
         images = collection.find_one({"_id": post["_id"]}, {"images": 1}).get("images", [])
         return jsonify({"success": True, "images": images})
 
@@ -765,43 +773,6 @@ def list_forum_posts(forum_id):
             "error": "Error retrieving posts",
             "details": str(e)
         }), 500
-
-@post_bp.route("/", methods=["GET"])
-@post_bp.route("", methods=["GET"])
-def get_all_posts():
-    try:
-        page = int(request.args.get("page", 1))
-        per_page = min(int(request.args.get("per_page", 20)), 50)
-        post_type = request.args.get("type")
-
-        post_model = Post(current_app.db, current_app.supabase)
-        query = {}
-        if post_type:
-            query["type"] = post_type
-
-        total = post_model.collection.count_documents(query)
-        posts = list(
-            post_model.collection.find(query)
-            .sort("created_at", -1)
-            .skip((page - 1) * per_page)
-            .limit(per_page)
-        )
-
-        serialized_posts = serialize_mongo_doc(posts)
-
-        return jsonify({
-            "data": {
-                "posts": serialized_posts,
-                "total": total,
-                "page": page,
-                "per_page": per_page,
-                "total_pages": (total + per_page - 1) // per_page
-            }
-        }), 200
-
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
 
 # Error handlers
 @post_bp.errorhandler(400)
