@@ -10,7 +10,7 @@ from threading import BoundedSemaphore
 import anthropic
 from flask import current_app
 
-from ai import credits, tools
+from ai import credits, tools  # pylint: disable=redefined-builtin
 from utils.auth_security import AttemptLimiter
 
 MODEL = "claude-haiku-5-5"
