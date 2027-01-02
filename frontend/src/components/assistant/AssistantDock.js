@@ -30,7 +30,7 @@ function Cursor({ target, pressing }) {
   }, [target]);
 
   const at = { transform: `translate(${spot.x}px, ${spot.y}px)` };
-  const move = "pointer-events-none fixed left-0 top-0 transition-transform duration-[1400ms] ease-in-out motion-reduce:transition-none";
+  const move = "pointer-events-none fixed left-0 top-0 transition-transform [transition-duration:1400ms] ease-in-out motion-reduce:transition-none";
   return (
     <div aria-hidden="true">
       {spot.box && (

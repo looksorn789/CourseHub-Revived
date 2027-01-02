@@ -3,6 +3,8 @@ from typing import Any, Dict, Optional, Tuple
 import re
 from bson import ObjectId
 
+from utils.text import is_name
+
 
 class UserModel:
 
@@ -16,18 +18,18 @@ class UserModel:
         "firstName": {
             "type": str,
             "required": True,
-            "min_length": 2,
+            "min_length": 1,
             "max_length": 50,
-            "pattern": r"^[a-zA-Z\s\-']+$",
-            "error": "First name must be 2-50 characters, letters only",
+            "check": is_name,
+            "error": "First name must be 1-50 letters",
         },
         "lastName": {
             "type": str,
             "required": True,
-            "min_length": 2,
+            "min_length": 1,
             "max_length": 50,
-            "pattern": r"^[a-zA-Z\s\-']+$",
-            "error": "Last name must be 2-50 characters, letters only",
+            "check": is_name,
+            "error": "Last name must be 1-50 letters",
         },
         "bio": {
             "type": str,
@@ -205,7 +207,9 @@ class UserModel:
                     False,
                     f"{field_name} must not exceed {rules['max_length']} characters",
                 )
-            if "pattern" in rules and not re.match(rules["pattern"], value):
+            if ("check" in rules and not rules["check"](value)) or (
+                "pattern" in rules and not re.match(rules["pattern"], value)
+            ):
                 return False, rules["error"]
 
         # Numeric validations
@@ -426,7 +430,8 @@ class UserModel:
             return None
 
     def username_taken(self, username: str, by_other_than=None) -> bool:
-        return bool(self.collection.find_one(
+        """"deleted_..." is kept for deleted accounts."""
+        return username.lower().startswith("deleted_") or bool(self.collection.find_one(
             {"username": username, "_id": {"$ne": by_other_than}}, {"_id": 1}
         ))
 

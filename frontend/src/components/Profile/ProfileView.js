@@ -117,7 +117,8 @@ export default function ProfileView() {
   const name = `${p.first_name || ""} ${p.last_name || ""}`.trim() || userData.username;
   const shortName = p.first_name || userData.username;
   const isSelf = friendship?.status === "self";
-  const friends = friendship?.friend_count; // null: this person hides it
+  const isDeleted = Boolean(userData.deleted);
+  const friends = isDeleted ? null : friendship?.friend_count; // null: this person hides it
   const details = DETAILS.map(([field, label]) => [label, asList(p[field])]).filter(([, items]) => items.length);
 
   return (
@@ -132,7 +133,7 @@ export default function ProfileView() {
           <div className="min-w-0">
             <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-green-900 [overflow-wrap:anywhere] sm:text-4xl">{name}</h1>
             <p className="mt-1 text-sm text-gray-600">
-              @{userData.username}
+              {!isDeleted && `@${userData.username}`}
               {typeof friends === "number" && ` · ${friends.toLocaleString()} ${friends === 1 ? "friend" : "friends"}`}
             </p>
           </div>
@@ -148,7 +149,8 @@ export default function ProfileView() {
               Edit profile
             </button>
           )}
-          {friendship && !isSelf && (
+          {isDeleted && <p className="text-gray-700">This account no longer exists.</p>}
+          {friendship && !isSelf && !isDeleted && (
             <>
               <FriendButton
                 userId={userId}
@@ -205,7 +207,7 @@ export default function ProfileView() {
         loadPage={loadPosts}
         onTotal={setPostCount}
         empty={
-          <p className="py-6 text-sm text-gray-600">{isSelf ? "You haven't posted yet." : `${shortName} hasn't posted yet.`}</p>
+          <p className="py-6 text-sm text-gray-600">{isSelf ? "You haven't posted yet." : isDeleted ? "No posts." : `${shortName} hasn't posted yet.`}</p>
         }
       />
     </>

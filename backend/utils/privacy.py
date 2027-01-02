@@ -4,11 +4,10 @@ profile must go through visible_profile or BASIC_FIELDS.
 Name, username and avatar are always visible: posts and chats need them.
 GPA and email are never shown to anyone else.
 """
-import re
-
 from bson import ObjectId
 
 from models.friend_request import RequestStatus
+from utils.text import search_pattern
 
 AUDIENCES = ("everyone", "friends", "only_me")
 BASIC_FIELDS = ("first_name", "last_name", "avatar_config")
@@ -109,7 +108,7 @@ def people_search_query(text, viewer_id, friends, blocked) -> dict:
     ]}
 
     def matches(word):
-        pattern = {"$regex": re.escape(word), "$options": "i"}
+        pattern = {"$regex": search_pattern(word), "$options": "i"}
         return {"$or": [
             {"username": pattern},
             {"profile.first_name": pattern},

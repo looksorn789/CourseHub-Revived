@@ -8,9 +8,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./Dialog"
 /**
  * For deletions that can't be undone: you type `confirmText` to confirm.
  *
+ * @param {ReactNode} options - choices, shown above the field you type in.
  * @param {() => Promise<void>} onDelete - throws to keep the dialog open with its message.
  */
-export default function ConfirmDeleteDialog({ open, onOpenChange, title, children, confirmText, label, onDelete }) {
+export default function ConfirmDeleteDialog({ open, onOpenChange, title, children, options, confirmText, label, onDelete }) {
   const [typed, setTyped] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -45,6 +46,7 @@ export default function ConfirmDeleteDialog({ open, onOpenChange, title, childre
           {children} To confirm, type <span className="font-semibold text-gray-900">{confirmText}</span> below.
         </DialogDescription>
         <form onSubmit={submit} className="space-y-4">
+          {options}
           <div>
             <Label htmlFor="confirm-delete">{label}</Label>
             <Input

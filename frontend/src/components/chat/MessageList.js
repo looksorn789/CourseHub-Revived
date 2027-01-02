@@ -4,7 +4,7 @@ import { format, isSameDay, isToday, isYesterday } from "date-fns";
 import { Trash2 } from "lucide-react";
 import { useChat } from "../../context/ChatContext";
 import { MessageAttachments } from "./Attachments";
-import { Avatar, avatarFor, nameOf, withoutShareText } from "./chatHelpers";
+import { Avatar, DELETED_USER, avatarFor, nameOf, withoutShareText } from "./chatHelpers";
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,:;"')\]!?])/g;
@@ -104,7 +104,7 @@ export default function MessageList({ messages, me, membersById, isGroup, typing
         const last = !joins(m, next);
         const newDay = !prev || !isSameDay(new Date(prev.created_at), at);
         const mine = m.sender_id === me;
-        const sender = membersById[m.sender_id];
+        const sender = membersById[m.sender_id] || DELETED_USER;
         const open = openId === m._id;
         const text = m.deleted ? "" : withoutShareText(m);
         const bigEmoji = text && !m.shared_post && EMOJI_ONLY.test(text) && /\p{Extended_Pictographic}/u.test(text);

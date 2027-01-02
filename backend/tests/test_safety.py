@@ -216,13 +216,14 @@ def test_who_can_be_blocked(call, db, world):
 
 
 @pytest.mark.parametrize("who", ["ann", "bob"])
-def test_deleting_an_account_takes_blocks_and_reports(app, call, db, world, emails, deleted_files, who):
+def test_deleting_an_account_keeps_blocks_but_not_their_reports(app, call, db, world, emails, deleted_files, who):
     call("POST", "/safety/reports", post_id=str(world.post), reason="spam")
     block(db, world.bob, world.ann)
     assert db.reports.count_documents({}) == 1
     with app.app_context():
         erase_user_data(db, str(getattr(world, who)))
-    assert db.blocks.count_documents({}) == db.reports.count_documents({}) == 0
+    # Bob reported Ann's post. Her words are still there, so that report is too.
+    assert (db.blocks.count_documents({}), db.reports.count_documents({})) == (1, 1 if who == "ann" else 0)
 
 
 # --- liking a comment ---

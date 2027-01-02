@@ -5,7 +5,7 @@ import datetime
 
 from flask import Blueprint, request, jsonify, current_app
 from chat_socket import disconnect_user
-from utils.account_deletion import erase_user_data
+from utils.account_deletion import erase_user_data, leave_deleted_user
 from utils.auth_security import code_emails, end_sessions, password_attempts
 from utils.cache import hidden_forums as hidden_forums_cache
 from utils.cache import popular_tags as popular_tags_cache
@@ -607,10 +607,11 @@ def reset_password(token):
 @auth_bp.route("/delete_account", methods=["DELETE"])
 @jwt_required()
 def delete_account():
-    """Delete the signed-in user's own account and everything in it.
+    """Delete the signed-in user's own account; see utils/account_deletion.py.
 
-    Who to delete comes only from the access token. The email in the body is
-    just the "type your email to confirm" check.
+    Who to delete comes only from the access token. The body has the email, as
+    the "type your email to confirm" check, and "delete_content": true to also
+    delete what they wrote.
     """
     try:
         supabase_user_id = get_jwt_identity()
@@ -619,13 +620,14 @@ def delete_account():
         if not user:
             return jsonify({"message": "Account not found"}), 404
 
-        email = _clean_email(request.get_json(silent=True) or {})
+        body = request.get_json(silent=True) or {}
+        email = _clean_email(body)
         if not email or email != (user.get("email") or "").strip().lower():
             return jsonify({"message": "That email doesn't match your account"}), 400
 
-        # The user document goes last, so if anything fails they can still sign
+        # The user document is replaced last, so if anything fails they can still sign
         # in (or are still signed in) and try again to finish the job.
-        erase_user_data(current_app.db, str(user["_id"]))
+        erase_user_data(current_app.db, str(user["_id"]), body.get("delete_content") is True)
 
         # Email and password. 404 means an earlier try already removed them.
         supabase_key = current_app.config["SUPABASE_KEY"]
@@ -638,7 +640,8 @@ def delete_account():
             logging.error("Supabase account deletion failed: %s %s", response.status_code, response.text)
             return jsonify({"message": "Couldn't delete your account. Please try again."}), 502
 
-        user_model.collection.delete_one({"supabase_id": str(supabase_user_id)})
+        leave_deleted_user(current_app.db, str(user["_id"]))
+        disconnect_user(str(user["_id"]))
         for cache in (user_id_cache, hidden_forums_cache, popular_tags_cache):
             cache.clear()
         return jsonify({"message": "Account deleted successfully"}), 200

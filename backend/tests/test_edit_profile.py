@@ -24,7 +24,7 @@ def test_changes_are_saved_and_the_rest_is_kept(save):
 
 
 @pytest.mark.parametrize("change", [
-    {"firstName": "X"}, {"school": ""}, {"clubs": [str(i) for i in range(11)]}, {"graduationDate": "May 2028"},
+    {"firstName": "X1"}, {"school": ""}, {"clubs": [str(i) for i in range(11)]}, {"graduationDate": "May 2028"},
 ])
 def test_changed_fields_are_checked(save, change):
     response, profile = save(**change)

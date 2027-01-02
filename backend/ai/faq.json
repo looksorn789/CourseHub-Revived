@@ -157,7 +157,7 @@
       },
       {
         "q": "How do I delete my account?",
-        "a": "Go to Settings and choose Delete account. This can't be undone."
+        "a": "Go to Settings and choose Delete account. Your profile becomes an empty \"Deleted user\" page. Your posts, comments and messages stay under that name, unless you choose to delete them too. This can't be undone."
       },
       {
         "q": "Is CourseHub free?",

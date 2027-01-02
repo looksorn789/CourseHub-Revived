@@ -120,6 +120,7 @@ def _profile_response(user):
     return jsonify({
         "_id": str(user["_id"]),
         "username": user.get("username"),
+        "deleted": bool(user.get("deleted")),
         "profile": visible_profile(user, viewer_id, friend_ids(current_app.db, viewer_id)),
     }), 200
 

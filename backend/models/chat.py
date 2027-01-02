@@ -10,6 +10,7 @@ MAX_GROUP_SIZE = 20
 
 USER_SUMMARY = {
     "username": 1,
+    "deleted": 1,
     "profile.first_name": 1,
     "profile.last_name": 1,
     "profile.avatar_config": 1,

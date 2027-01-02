@@ -97,10 +97,10 @@ export const resetPassword = async (token, password) => {
 };
 
 // Deletes the signed-in account; the email is only a confirmation check.
-export const deleteAccount = async (email) => {
+export const deleteAccount = async (email, deleteContent) => {
   const response = await api.delete("/api/auth/delete_account", {
-    data: { email },
-    timeout: 120000, // removes everything they ever posted
+    data: { email, delete_content: deleteContent },
+    timeout: 120000, // may have to remove everything they ever posted
   });
   return response.data;
 };
