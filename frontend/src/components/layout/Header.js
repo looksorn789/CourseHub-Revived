@@ -29,6 +29,7 @@ import DarkModeLabel from "./DarkModeLabel";
 import { useDarkMode } from "../../utils/theme";
 import SearchBar from "./SearchBar";
 import SearchOverlay from "./SearchOverlay";
+import { LessonButton } from "../assistant/LessonMode";
 import NotificationBell from "./NotificationBell";
 import { useChat } from "../../context/ChatContext";
 import { clearSession } from "../../utils/signOut";
@@ -139,6 +140,7 @@ function Header() {
           <div className="flex items-center space-x-1 sm:space-x-4">
             {/* Below md there is no room for the search box; this opens it full screen. */}
             <SearchOverlay />
+            <LessonButton />
             <Button
               variant="ghost"
               size="icon"

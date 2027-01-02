@@ -27,6 +27,7 @@ import ChatWidget from "./components/chat/ChatWidget";
 import BottomNav from "./components/layout/BottomNav";
 import { AssistantProvider } from "./context/AssistantContext";
 import AssistantDock from "./components/assistant/AssistantDock";
+import { LessonBar } from "./components/assistant/LessonMode";
 
 function App() {
   return (
@@ -46,6 +47,8 @@ function App() {
       <BottomNav />
       {/* CourseAi's captions, voice controls and "Show me" cursor. */}
       <AssistantDock />
+      {/* Lesson mode: a small chat with suggested lessons on every page. */}
+      <LessonBar />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         {/* One shared page, so the drawing carries on from form to form. */}

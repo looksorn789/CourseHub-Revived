@@ -24,7 +24,7 @@ export function MainLayout({
           <Sidebar />
         </aside>
         {/* Center */}
-        <main className="flex-1 min-w-0 min-h-[calc(100dvh-4.6rem)] pb-24 sm:pb-0">
+        <main className="flex-1 min-w-0 min-h-[calc(100dvh-4.6rem)] pb-[calc(6rem+var(--lesson-space,0px))] sm:pb-[var(--lesson-space,0px)]">
           <div className="flex justify-center">
             <div className={`w-full ${maxWidth === "7xl" ? "max-w-7xl" : "max-w-[44rem]"}`}>
               {children}

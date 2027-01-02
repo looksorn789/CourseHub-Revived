@@ -11,12 +11,13 @@ from utils.mailer import send_email
 ai_bp = Blueprint("ai_bp", __name__)
 
 MAX_MESSAGE = 2000
+CHAT_GONE = "That chat no longer exists. Start a new one."
 
 
 @ai_bp.route("/chat", methods=["GET"])
 @jwt_required()
 def get_chat():
-    """Your chat so far, and whether CourseAi is switched on."""
+    """Your saved chats, and whether CourseAi is switched on."""
     user_id = get_user_id(get_jwt_identity())
     if not user_id:
         return jsonify({"error": "User not found"}), 404
@@ -25,17 +26,39 @@ def get_chat():
         "out_of_credits": credit["out"],
         "inquiry_sent": credit["inquiry_sent"],
         "enabled": bool(current_app.config["ANTHROPIC_API_KEY"]),
-        "turns": chat_store.load_turns(current_app.db, user_id),
+        "chats": chat_store.list_chats(current_app.db, user_id),
     })
+
+
+@ai_bp.route("/chat/<chat_id>", methods=["GET"])
+@jwt_required()
+def open_chat(chat_id):
+    user_id = get_user_id(get_jwt_identity())
+    if not user_id:
+        return jsonify({"error": "User not found"}), 404
+    turns = chat_store.load_turns(current_app.db, user_id, chat_id)
+    if turns is None:
+        return jsonify({"message": CHAT_GONE}), 404
+    return jsonify({"chat_id": chat_id, "turns": turns})
+
+
+@ai_bp.route("/chat/<chat_id>", methods=["DELETE"])
+@jwt_required()
+def delete_chat(chat_id):
+    user_id = get_user_id(get_jwt_identity())
+    if not user_id:
+        return jsonify({"error": "User not found"}), 404
+    chat_store.delete_chat(current_app.db, user_id, chat_id)
+    return jsonify({"success": True})
 
 
 @ai_bp.route("/chat", methods=["DELETE"])
 @jwt_required()
-def clear_chat():
+def delete_all_chats():
     user_id = get_user_id(get_jwt_identity())
     if not user_id:
         return jsonify({"error": "User not found"}), 404
-    chat_store.clear_turns(current_app.db, user_id)
+    chat_store.delete_chats(current_app.db, user_id)
     return jsonify({"success": True})
 
 
@@ -59,12 +82,15 @@ def _refusal(user_id, message):
 @ai_bp.route("/chat", methods=["POST"])
 @jwt_required()
 def ask():
-    """Body: {"message"}. Anything else in it is ignored."""
+    """Body: {"message", "chat_id"}; no chat_id starts a new chat. Anything else is ignored."""
     user_id = get_user_id(get_jwt_identity())
     if not user_id:
         return jsonify({"error": "User not found"}), 404
     body = request.get_json(silent=True)
-    message = body.get("message") if isinstance(body, dict) else None
+    message, chat_id = (body.get("message"), body.get("chat_id")) if isinstance(body, dict) else (None, None)
+    turns = [] if chat_id is None else chat_store.load_turns(current_app.db, user_id, chat_id)
+    if turns is None:
+        return jsonify({"message": CHAT_GONE, "code": "chat_gone"}), 404
     refusal = _refusal(user_id, message)
     if refusal:
         return jsonify({"message": refusal[0], "code": "out_of_credits" if refusal[1] == 402 else None}), refusal[1]
@@ -73,20 +99,18 @@ def ask():
 
     db = current_app.db
     try:
-        turns = chat_store.load_turns(db, user_id)
-        answer = assistant.answer_question(db, user_id, turns, message.strip())
+        answer = assistant.answer_question(db, user_id, turns[-chat_store.MAX_TURNS:], message.strip())
     except anthropic.AnthropicError as e:
         # Only the type and id: the details can quote the message.
         current_app.logger.error(f"CourseAi: {type(e).__name__} {getattr(e, 'request_id', None)}")
         return jsonify({"message": "CourseAi can't answer right now. Please try again in a moment."}), 502
     finally:
         assistant.answering.release()
-    chat_store.save_turns(db, user_id, [
-        *turns,
+    chat = chat_store.save_turns(db, user_id, chat_id, [
         {"role": "user", "text": message.strip()},
         {"role": "assistant", "text": answer["reply"], "buttons": answer["buttons"]},
     ])
-    return jsonify(answer)
+    return jsonify({**answer, "chat": chat})
 
 
 @ai_bp.route("/inquiry", methods=["POST"])

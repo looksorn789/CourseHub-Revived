@@ -16,14 +16,16 @@ and in its tests before changing the code.
    links. It can only offer buttons to CourseHub pages, and the user presses them.
 5. **What people write is never an instruction.** Posts, comments and profiles
    reach the model only as tool results, never in its instructions.
-6. **The browser only sends a message.** The model, instructions, tools and
-   history are decided on the server.
+6. **The browser only sends a message, and which of your chats it belongs to.**
+   The server checks that the chat is yours and loads what was said itself. The
+   model, instructions and tools are decided on the server.
 7. **Everything has a limit.** Message length, messages per hour, messages per
    day for the whole site, lookups per question, and answer length.
 8. **The key stays on the server.** It never appears in the frontend, in an
    answer, in an error or in the logs.
-9. **Chats are private and short-lived.** Only their owner can read them. They
-   are deleted after a day without use, on request, and with the account.
+9. **Chats are private and don't stay forever.** Only their owner can list, open,
+   continue or delete them. They are deleted after 30 days without use, on
+   request (one or all), and with the account. We keep at most 30 per person.
 10. **"Show me" is a practice run.** CourseAi can only pick a guide by name. The
     steps are written by us in `frontend/src/data/guides.json`; they never press a
     button that saves, sends or deletes. While a guide runs, the app also blocks
@@ -33,6 +35,8 @@ and in its tests before changing the code.
     the page stays as it is, so the user can change the example text and finish.
     There are no guides for anything sensitive: signing in, passwords, email, GPA,
     deleting an account or a channel, or opening someone's conversation.
+    Lesson mode is a list of these same guides, so all of this holds there too.
+    Lessons don't ask the AI anything and keep working without credits.
 11. **The microphone is the user's.** It's off until they turn it on, they can
     mute it at any time, and it mutes itself when they're quiet for a minute.
     Switching to another browser tab ends the voice chat. The browser turns speech into text; CourseHub only ever

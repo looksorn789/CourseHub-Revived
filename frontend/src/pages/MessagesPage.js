@@ -50,7 +50,7 @@ function MessagesPage() {
   const showRightOnPhone = composing || Boolean(conversationId);
 
   return (
-    <div className={`flex h-dvh flex-col bg-[color:var(--desk)] ${showRightOnPhone ? "" : "pb-24 sm:pb-0"}`}>
+    <div className={`flex h-dvh flex-col bg-[color:var(--desk)] sm:pb-[var(--lesson-space,0px)] ${showRightOnPhone ? "" : "pb-[calc(6rem+var(--lesson-space,0px))]"}`}>
       <Header />
       <div className="mx-auto flex min-h-0 w-full max-w-[90rem] flex-1">
         <aside className="hidden w-64 shrink-0 overflow-y-auto xl:block">

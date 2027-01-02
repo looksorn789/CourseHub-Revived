@@ -110,7 +110,7 @@ api.interceptors.response.use(
                 error.response.data?.error ||
                 "The requested resource was not found.",
             ),
-            { status: 404 }, // gone, as opposed to a failed connection
+            { status: 404, code: error.response.data?.code }, // gone, as opposed to a failed connection
           ),
         );
 

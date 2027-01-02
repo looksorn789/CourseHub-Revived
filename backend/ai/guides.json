@@ -219,6 +219,12 @@
         {"point": "notifications-mute", "say": "This switch hides the number on the bell. I'll leave that to you."}
       ]
     },
+    "lesson_mode": {
+      "title": "Turn on lesson mode",
+      "steps": [
+        {"point": "lesson-mode", "say": "Press the graduation cap at the top. A small chat with suggested lessons opens at the bottom of every page. I'll leave that to you."}
+      ]
+    },
     "help_center": {
       "title": "Find answers in the Help Center",
       "steps": [

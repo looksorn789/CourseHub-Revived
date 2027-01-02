@@ -24,7 +24,15 @@
       },
       {
         "q": "What can CourseAi do?",
-        "a": "CourseAi answers questions about CourseHub, finds channels, posts and people, and helps you study. It can only see what you can see, and it can't see chat messages or change anything. Your chat with it is deleted after a day without use, or when you press Clear chat."
+        "a": "CourseAi answers questions about CourseHub, finds channels, posts and people, and helps you study. It can only see what you can see, and it can't see chat messages or change anything."
+      },
+      {
+        "q": "Can I go back to an earlier CourseAi chat?",
+        "a": "Yes. On the CourseAi page your chats are listed on the left; on a phone, press Your chats. Choose one to carry on where you left off, or press New chat to start another task. Only you can see them. A chat is deleted after 30 days without use, and you can delete one or all of them yourself at any time. Your 30 most recent chats are kept."
+      },
+      {
+        "q": "What is lesson mode?",
+        "a": "Press the graduation cap at the top of any page to turn it on or off. It starts on Home. A small chat stays at the bottom with lessons that suit the page you're on, and you can ask CourseAi a question there too. A lesson walks you through the real page and never saves or sends anything. Lessons are free and don't use your AI credits; questions do. The CourseAi page is closed until you turn lesson mode off."
       },
       {
         "q": "Can CourseAi show me how to do something?",

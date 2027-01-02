@@ -25,6 +25,8 @@ import { ChannelIcon } from "../channel/ChannelArt";
 import { CreateChannelModal } from "../channel/CreateChannelModal";
 import { forumService, FORUMS_CHANGED_EVENT } from "../../services/forumService";
 import { fetchCached, getCached, orThrow } from "../../utils/queryCache";
+import { useAssistant } from "../../context/AssistantContext";
+import { ChatList } from "../assistant/PastChats";
 import PendingRequestsBadge, { usePendingFriendRequests } from "../Friends/PendingRequestsBadge";
 
 const courseAi = { name: "CourseAi", icon: Sparkles, path: "/courseai" };
@@ -45,9 +47,13 @@ const phoneItems = [courseAi, savedPosts];
  * inPhoneSheet: leaves out the pages that already have a tab in BottomNav.
  */
 function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
-  const items = inPhoneSheet ? phoneItems : navItems;
+  const { lessonMode } = useAssistant();
+  // Lesson mode has its own chat, so the CourseAi page is closed meanwhile.
+  const items = (inPhoneSheet ? phoneItems : navItems).filter((item) => !(lessonMode && item === courseAi));
   const navigate = useNavigate();
   const location = useLocation();
+  // In the left column of the CourseAi page your chats take the place of your channels.
+  const showChats = location.pathname === "/courseai" && !onNavigate;
   const [isChannelsOpen, setIsChannelsOpen] = useState(true);
   const pendingRequests = usePendingFriendRequests();
   // Start from the cache (instant), then refresh.
@@ -112,9 +118,16 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
           ))}
         </ul>
 
+        {showChats && (
+          <>
+            <Separator className="my-4" />
+            <ChatList />
+          </>
+        )}
+
         {/* Pinned: only where the right sidebar (which lists pins) is hidden,
             i.e. below xl and in the phone menu. */}
-        {pinnedChannels.length > 0 && (
+        {!showChats && pinnedChannels.length > 0 && (
           <div className="xl:hidden">
             <Separator className="my-4" />
             <p className="flex items-center px-4 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -144,6 +157,7 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
         )}
 
         {/* My Channels */}
+        {!showChats && <>
         <Separator className="my-4" />
         <Collapsible open={isChannelsOpen} onOpenChange={setIsChannelsOpen}>
           <div className="flex items-center gap-1">
@@ -205,6 +219,7 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
             )}
           </CollapsibleContent>
         </Collapsible>
+        </>}
       </nav>
 
       {/* Settings Section */}
