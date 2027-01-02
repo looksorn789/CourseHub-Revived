@@ -461,6 +461,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
                   placeholder="Add a comment..."
+                  data-guide="comment-text"
                   minRows={1}
                   maxRows={5}
                   className="w-full py-3 px-4 text-gray-700 text-sm rounded-2xl resize-none focus:outline-none focus:ring-0 pr-12"
@@ -480,6 +481,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                         : "bg-gray-100 text-gray-400 cursor-not-allowed"
                     }`}
                   onClick={handleAddComment}
+                  data-guide="comment-send"
                   disabled={!newComment.trim()}
                 >
                   <Send className="h-4 w-4" />

@@ -99,6 +99,7 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
             <li key={item.name}>
               <Button
                 variant="ghost"
+                data-guide={`nav-${item.path.slice(1)}`}
                 className={itemClass(location.pathname === item.path)}
                 onClick={() => go(item.path)}
               >
@@ -221,6 +222,7 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
           <li>
             <Button
               variant="ghost"
+              data-guide="nav-settings"
               className={itemClass(location.pathname === "/settings")}
               onClick={() => go("/settings")}
             >
@@ -231,6 +233,7 @@ function Sidebar({ onNavigate, className, inPhoneSheet = false }) {
           <li>
             <Button
               variant="ghost"
+              data-guide="nav-help"
               className={itemClass(location.pathname === "/help")}
               onClick={() => go("/help")}
             >

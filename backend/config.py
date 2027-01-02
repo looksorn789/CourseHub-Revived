@@ -30,6 +30,14 @@ class Config:
     AWS_REGION_NAME = os.getenv("AWS_REGION")
     EMAIL_FROM = os.getenv("EMAIL_FROM")
     FRONTEND_URL = os.getenv("FRONTEND_URL")
+    # CourseAi is switched off without a key.
+    ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+    # Most CourseAi messages per day for the whole site, to cap the cost.
+    AI_DAILY_LIMIT = int(os.getenv("AI_DAILY_LIMIT", "500"))
+    # What one account may spend on CourseAi, in dollars.
+    AI_CREDIT_PER_USER = float(os.getenv("AI_CREDIT_PER_USER", "1"))
+    # Who gets the requests for more credits.
+    AI_INQUIRY_EMAIL = os.getenv("AI_INQUIRY_EMAIL")
     # Largest request body Flask accepts (chat files are the biggest, up to 13 MB).
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
     DEBUG = os.getenv("DEBUG", "False") == "True"

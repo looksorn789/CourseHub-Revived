@@ -39,6 +39,11 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # CourseAi; it stays switched off while this is empty.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: AI_INQUIRY_EMAIL # gets the requests for more AI credits
+        sync: false
 
   - type: web
     name: coursehub

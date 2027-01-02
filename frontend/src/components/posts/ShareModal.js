@@ -250,6 +250,7 @@ export default function ShareModal({ post, open, onOpenChange }) {
               <button
                 type="button"
                 onClick={copyLink}
+                data-guide="share-copy"
                 className="inline-flex h-10 shrink-0 items-center rounded-md bg-green-600 px-3 text-sm font-semibold text-white hover:bg-green-700"
               >
                 {copied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
@@ -270,7 +271,7 @@ export default function ShareModal({ post, open, onOpenChange }) {
             </label>
 
             {/* Targets */}
-            <div className="grid grid-cols-3 gap-y-4 sm:grid-cols-6">
+            <div data-guide="share-chat" className="grid grid-cols-3 gap-y-4 sm:grid-cols-6">
               <Target label="Chat" onClick={() => setStep("chat")} className="bg-green-600 text-white">
                 <MessageCircle className="h-5 w-5" />
               </Target>

@@ -98,6 +98,7 @@ export function CreateChannelModal({ onCreated }) {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <Button
+        data-guide="channel-new"
         className="w-full bg-green-600 hover:bg-green-700 text-white h-10 flex items-center justify-center transition-all duration-300 ease-in-out transform hover:scale-105"
         onClick={() => setIsOpen(true)}
       >
@@ -147,6 +148,7 @@ export function CreateChannelModal({ onCreated }) {
                 <Label htmlFor="channelName">Channel Name</Label>
                 <Input
                   id="channelName"
+                  data-guide="channel-name"
                   value={channelName}
                   onChange={(e) => setChannelName(e.target.value)}
                   placeholder="e.g. CS 101 Study Group"
@@ -163,6 +165,7 @@ export function CreateChannelModal({ onCreated }) {
                 <Label htmlFor="description">Description</Label>
                 <AutoTextarea
                   id="description"
+                  data-guide="channel-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="What will people discuss here?"
@@ -182,13 +185,14 @@ export function CreateChannelModal({ onCreated }) {
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger
                   id="category"
+                  data-guide="channel-category"
                   className="border-green-300 focus:border-green-500 focus:ring-green-500"
                 >
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>
                   {CHANNEL_CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>
+                    <SelectItem key={c} value={c} data-guide="channel-category-option">
                       {c}
                     </SelectItem>
                   ))}
@@ -198,7 +202,7 @@ export function CreateChannelModal({ onCreated }) {
           )}
 
           {currentStep === 2 && (
-            <div className="space-y-5">
+            <div data-guide="channel-images" className="space-y-5">
               <ChannelImagePicker
                 kind="avatar"
                 label="Channel icon"
@@ -241,6 +245,7 @@ export function CreateChannelModal({ onCreated }) {
             )}
             <Button
               type="submit"
+              data-guide={isLastStep ? "channel-create" : "channel-next"}
               disabled={isSubmitting}
               className="bg-green-600 hover:bg-green-700 text-white ml-auto"
             >

@@ -61,6 +61,7 @@ export default function SearchBar({ onNavigate, className = "" }) {
         aria-expanded={open}
         aria-controls="search-results"
         aria-label="Search CourseHub"
+        data-guide="search-box"
         placeholder="Search people, channels, posts"
         value={query}
         onChange={(e) => {
@@ -78,6 +79,7 @@ export default function SearchBar({ onNavigate, className = "" }) {
       {open && (
         <div
           id="search-results"
+          data-guide="search-results"
           role="listbox"
           className="absolute left-0 right-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
         >

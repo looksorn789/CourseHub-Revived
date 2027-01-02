@@ -140,6 +140,7 @@ export default function ReactionBar({ post, size = "sm" }) {
         type="button"
         aria-label={current ? `Your reaction: ${current.label}. Click to remove` : "React to this post"}
         aria-pressed={Boolean(current)}
+        data-guide="post-react"
         onClick={() => (touch() ? setOpen((o) => !o) : apply(mine || DEFAULT_REACTION))}
         className={`inline-flex items-center gap-1.5 rounded-full transition-colors ${
           large ? "px-4 py-2 text-sm" : "px-2.5 py-1 text-xs"

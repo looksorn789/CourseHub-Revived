@@ -251,6 +251,7 @@ export function Comment({
                 variant="ghost"
                 size="sm"
                 onClick={handleReplyClick}
+                data-guide="comment-reply"
                 className="rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100"
               >
                 <Reply className="h-4 w-4 mr-1.5" />

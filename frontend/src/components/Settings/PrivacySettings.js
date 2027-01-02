@@ -39,7 +39,7 @@ export default function PrivacySettings({ initial }) {
   };
 
   return (
-    <Card id="privacy">
+    <Card id="privacy" data-guide="privacy-card">
       <CardHeader>
         <CardTitle>Privacy</CardTitle>
         <CardDescription>
@@ -49,7 +49,7 @@ export default function PrivacySettings({ initial }) {
       </CardHeader>
       <CardContent className="divide-y divide-gray-100">
         {SECTIONS.map(({ key, label, hint }) => (
-          <div key={key} className={row}>
+          <div key={key} data-guide={`privacy-${key}`} className={row}>
             <div className="min-w-0">
               <p id={`privacy-${key}`} className="text-sm font-medium text-gray-900">{label}</p>
               {hint && <p className="text-xs text-gray-500">{hint}</p>}
@@ -66,7 +66,7 @@ export default function PrivacySettings({ initial }) {
             </Select>
           </div>
         ))}
-        <div className={row}>
+        <div data-guide="privacy-search" className={row}>
           <div className="min-w-0">
             <p id="privacy-searchable" className="text-sm font-medium text-gray-900">Show me in search</p>
             <p className="text-xs text-gray-500">When this is off, only friends find you in search and suggestions.</p>

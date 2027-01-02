@@ -10,6 +10,12 @@ const api = axios.create({
   timeout: 15000,
 });
 
+// While CourseAi demonstrates something, nothing may be saved, whatever gets pressed.
+let practiceMode = false;
+export const setPracticeMode = (on) => {
+  practiceMode = on;
+};
+
 // Check token validity
 const isTokenValid = (token) => {
   try {
@@ -23,6 +29,9 @@ const isTokenValid = (token) => {
 // Request interceptor
 api.interceptors.request.use(
   (config) => {
+    if (practiceMode && config.method !== "get") {
+      return Promise.reject(new Error("This is a practice run, so nothing was saved."));
+    }
     const token = localStorage.getItem("jwt_token");
     if (token && isTokenValid(token)) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -130,10 +139,16 @@ api.interceptors.response.use(
           ),
         );
 
+      case 402: {
+        const unpaid = new Error(error.response.data?.message || "You have run out of credits.");
+        unpaid.code = error.response.data?.code;
+        return Promise.reject(unpaid);
+      }
+
       default:
         console.error("API Error:", error.response.data);
         return Promise.reject(
-          new Error("An unexpected error occurred. Please try again."),
+          new Error(error.response.data?.message || "An unexpected error occurred. Please try again."),
         );
     }
   },

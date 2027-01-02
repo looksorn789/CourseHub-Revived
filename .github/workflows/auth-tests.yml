@@ -1,4 +1,4 @@
-name: Auth security tests
+name: Security tests
 
 on:
   push:
@@ -24,5 +24,10 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       # No secrets needed: the tests use a fake database and fake Supabase.
       - run: pip install -r backend/requirements-dev.txt
-      - run: python -m pytest
+      - name: CourseAi rules
+        run: python -m pytest tests/test_ai_rules.py
+        working-directory: backend
+      - name: Sign-in, privacy and cleanup
+        if: always()
+        run: python -m pytest --ignore=tests/test_ai_rules.py
         working-directory: backend

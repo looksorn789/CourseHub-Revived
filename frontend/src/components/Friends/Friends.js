@@ -92,17 +92,17 @@ function EmptyState({ icon: Icon, title, children }) {
   );
 }
 
-function RoundButton({ label, icon: Icon, onClick, className }) {
+function RoundButton({ label, icon: Icon, onClick, className, guide }) {
   return (
-    <Button variant="ghost" size="icon" aria-label={label} title={label} onClick={onClick} className={`h-10 w-10 rounded-full ${className}`}>
+    <Button variant="ghost" size="icon" aria-label={label} title={label} data-guide={guide} onClick={onClick} className={`h-10 w-10 rounded-full ${className}`}>
       <Icon className="h-5 w-5" />
     </Button>
   );
 }
 
-function SearchBox({ value, onChange, placeholder }) {
+function SearchBox({ value, onChange, placeholder, guide }) {
   return (
-    <div className="shrink-0 px-4 pt-3 sm:px-6 sm:pt-4">
+    <div data-guide={guide} className="shrink-0 px-4 pt-3 sm:px-6 sm:pt-4">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
         <Input
@@ -300,6 +300,7 @@ export default function Friends() {
     return (
       <Button
         aria-label={`Add ${user.name}`}
+        data-guide="friend-add"
         onClick={() => handleSendRequest(user)}
         className={`${PILL} bg-green-600 text-white hover:bg-green-700`}
       >
@@ -326,12 +327,12 @@ export default function Friends() {
               <Users className="mr-2 hidden h-4 w-4 sm:inline-block" />
               Friends
             </TabsTrigger>
-            <TabsTrigger value="requests" className={TAB}>
+            <TabsTrigger value="requests" data-guide="friends-requests" className={TAB}>
               <Clock className="mr-2 hidden h-4 w-4 sm:inline-block" />
               Requests
               <PendingRequestsBadge count={receivedRequests.length} className="ml-1.5" />
             </TabsTrigger>
-            <TabsTrigger value="search" className={TAB}>
+            <TabsTrigger value="search" data-guide="friends-find" className={TAB}>
               <Search className="mr-2 hidden h-4 w-4 sm:inline-block" />
               Find Friends
             </TabsTrigger>
@@ -355,6 +356,7 @@ export default function Friends() {
                   <RoundButton
                     label={`Unfriend ${friend.name}`}
                     icon={UserMinus}
+                    guide="friend-remove"
                     onClick={() => handleUnfriend(friend.id)}
                     className="text-gray-400 hover:bg-red-50 hover:text-red-500"
                   />
@@ -379,6 +381,7 @@ export default function Friends() {
                   <RoundButton
                     label={`Accept ${request.sender.name}`}
                     icon={Check}
+                    guide="request-accept"
                     onClick={() => handleAcceptRequest(request)}
                     className="bg-green-600 text-white hover:bg-green-700 hover:text-white"
                   />
@@ -413,7 +416,7 @@ export default function Friends() {
         </TabsContent>
 
         <TabsContent value="search" className={PANEL}>
-          <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or username" />
+          <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or username" guide="friends-search" />
           <div className={LIST}>
             {!typed ? (
               newPeople.length ? (

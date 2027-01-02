@@ -159,6 +159,7 @@ export function Post({
                   variant="ghost"
                   size="icon"
                   className="rounded-full"
+                  data-guide={isAuthor ? "post-own-menu" : undefined}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <span className="sr-only">Open menu</span>
@@ -170,12 +171,14 @@ export function Post({
                   <>
                     <DropdownMenuItem
                       onClick={handleEdit}
+                      data-guide="post-edit"
                       className="flex items-center text-green-600 hover:text-green-700 hover:bg-green-50 cursor-pointer"
                     >
                       <Edit className="h-4 w-4 mr-2" />
                       Edit Post
                     </DropdownMenuItem>
                     <div
+                      data-guide="post-delete"
                       onClick={(e) => e.stopPropagation()}
                       className="flex items-center text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer w-full px-2 py-1.5"
                     >
@@ -250,6 +253,7 @@ export function Post({
                 e.stopPropagation();
                 onClick && onClick();
               }}
+              data-guide="post-comments"
             >
               <MessageCircle className="mr-1 h-4 w-4" />
               <span className="text-xs">{post.comments.length}</span>
@@ -261,6 +265,7 @@ export function Post({
               size="sm"
               className="text-gray-600 hover:text-green-600 transition-colors duration-200"
               aria-label="Share post"
+              data-guide="post-share"
               onClick={(e) => {
                 e.stopPropagation();
                 setShareOpen(true);

@@ -55,6 +55,7 @@ export default function SaveButton({ post, className, iconClassName = "h-4 w-4" 
       size="icon"
       aria-label={saved ? "Remove from saved posts" : "Save post"}
       aria-pressed={saved}
+      data-guide="post-save"
       onClick={toggle}
       className={cn("rounded-full transition-colors duration-200 hover:text-green-600", saved ? "text-green-600" : "text-gray-600", className)}
     >

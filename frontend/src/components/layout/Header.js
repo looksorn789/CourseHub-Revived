@@ -154,6 +154,8 @@ function Header() {
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
+                  data-guide="account-menu"
+                  aria-label="Your account"
                   className="p-1 hidden sm:flex items-center space-x-2"
                 >
                   <Avatar className="h-8 w-8 transition-transform duration-200 hover:scale-110">
@@ -173,6 +175,7 @@ function Header() {
                   variant="outline"
                   size="sm"
                   className="w-full mt-2"
+                  data-guide="nav-profile"
                   disabled={!user.username}
                   onClick={() => navigate(`/profile/${user.username}`)}
                 >
@@ -187,6 +190,7 @@ function Header() {
                 <DropdownMenuItem
                   role="menuitemcheckbox"
                   aria-checked={darkMode}
+                  data-guide="nav-dark-mode"
                   className="cursor-pointer py-2 px-3 hover:bg-green-50 rounded-md transition-colors duration-200"
                   onSelect={(e) => {
                     e.preventDefault(); // keep the menu open to see the change
@@ -212,6 +216,7 @@ function Header() {
                 <Button
                   variant="ghost"
                   size="icon"
+                  data-guide="menu-open"
                   aria-label={pendingRequests ? `Open menu (${pendingRequests} friend requests)` : "Open menu"}
                   className="relative hidden sm:inline-flex lg:hidden text-green-600 hover:bg-green-100 transition-colors duration-200"
                 >

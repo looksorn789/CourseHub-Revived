@@ -214,6 +214,7 @@ export function PostModal({ isOpen, onClose, onSubmit, initialData = null }) {
                     <RadioGroupItem value="discussion" id="discussion" className="peer sr-only" />
                     <Label
                       htmlFor="discussion"
+                      data-guide="post-discussion"
                       className="flex flex-col items-center justify-between rounded-md border-2 border-green-100 bg-white p-4 hover:bg-green-50 hover:border-green-200 peer-data-[state=checked]:border-green-500 peer-data-[state=checked]:bg-green-50 cursor-pointer transition-all duration-200 ease-in-out transform hover:scale-105"
                     >
                       <MessageSquare className="mb-3 h-6 w-6 text-green-600" />
@@ -243,6 +244,7 @@ export function PostModal({ isOpen, onClose, onSubmit, initialData = null }) {
                 </Label>
                 <Input
                   id="post-title"
+                  data-guide="post-title"
                   placeholder="Enter post title"
                   className={`w-full p-2 text-gray-700 border rounded-lg ${validateTitleInput(
                     title
@@ -273,6 +275,7 @@ export function PostModal({ isOpen, onClose, onSubmit, initialData = null }) {
                 </Label>
                 <Textarea
                   id="post-content"
+                  data-guide="post-content"
                   placeholder={type === 'question' ? "What's your question?" : "What's on your mind?"}
                   className="w-full h-40 p-2 text-gray-700 border border-green-200 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
                   value={content}
@@ -361,6 +364,7 @@ export function PostModal({ isOpen, onClose, onSubmit, initialData = null }) {
               </Button>
               <Button
                 onClick={handleSubmit}
+                data-guide="post-create"
                 className="bg-green-600 text-white hover:bg-green-700 transition-colors"
                 disabled={loading || !title.trim() || !content.trim()}
               >

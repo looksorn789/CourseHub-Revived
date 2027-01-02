@@ -7,7 +7,9 @@ from jwt import PyJWKClient
 from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure
 from supabase import create_client, Client
+from ai.chat_store import init_chat_store
 from config import Config
+from routes.ai import ai_bp
 from routes.auth import auth_bp
 from routes.forum import forum_bp
 from routes.post import post_bp
@@ -119,6 +121,7 @@ def setup_mongodb(app):
         )
         client.server_info()
         db = client.get_default_database()
+        init_chat_store(db)
         app.db = db
         logger.info("MongoDB connection established successfully")
     except ConnectionFailure as e:
@@ -160,6 +163,7 @@ def create_app(config_class=Config):
     app.register_blueprint(friends_bp, url_prefix='/api')
     app.register_blueprint(search_bp, url_prefix='/api/search')
     app.register_blueprint(messages_bp, url_prefix='/api/messages')
+    app.register_blueprint(ai_bp, url_prefix='/api/ai')
     init_realtime(app)
 
 

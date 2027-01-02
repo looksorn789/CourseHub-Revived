@@ -12,6 +12,7 @@ export default function TagLink({ tag, className = "", showHash = true, children
   return (
     <button
       type="button"
+      data-guide="tag-link"
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

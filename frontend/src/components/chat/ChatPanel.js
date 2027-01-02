@@ -126,6 +126,7 @@ export function NewChat({ onBack, onStarted }) {
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input
             autoFocus
+            data-guide="chat-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search people by name or major"
@@ -654,6 +655,7 @@ function Inbox({ conversations, onSelect, onNew, onClose }) {
           <button
             type="button"
             onClick={onNew}
+            data-guide="chat-new"
             aria-label="New message"
             className="flex h-11 w-11 items-center justify-center rounded-full bg-green-600 text-white hover:bg-green-700 active:scale-95 sm:h-9 sm:w-9"
           >
