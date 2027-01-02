@@ -4,23 +4,12 @@ import { toast } from "react-toastify";
 import { Check, Crown, Loader2, Plus, Users } from "lucide-react";
 import { forumService } from "../../services/forumService";
 import TagLink from "../posts/TagLink";
+import BookLoader from "../ui/BookLoader";
 import { fetchCached, getCached, orThrow } from "../../utils/queryCache";
 import {
   DEFAULT_CHANNEL_BANNER,
   DEFAULT_CHANNEL_ICON,
 } from "../channel/ChannelImagePicker";
-
-function ForumCardSkeleton() {
-  return (
-    <div className="animate-pulse overflow-hidden rounded-2xl border border-gray-100 bg-white">
-      <div className="h-32 bg-gray-200" />
-      <div className="space-y-2 p-4 pt-8">
-        <div className="h-5 w-1/2 rounded bg-gray-200" />
-        <div className="h-4 w-full rounded bg-gray-100" />
-      </div>
-    </div>
-  );
-}
 
 /** Explore: every public channel as a clickable card with join/leave. */
 function ForumGrid() {
@@ -72,15 +61,7 @@ function ForumGrid() {
     toast.success(leaving ? `You left ${forum.name}` : `Welcome to ${forum.name}!`);
   };
 
-  if (loading) {
-    return (
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 md:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => (
-          <ForumCardSkeleton key={i} />
-        ))}
-      </div>
-    );
-  }
+  if (loading) return <BookLoader />;
 
   if (error) {
     return <p className="px-4 py-16 text-center text-sm text-red-600">Couldn't load channels: {error}</p>;

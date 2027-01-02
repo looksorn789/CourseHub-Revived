@@ -7,7 +7,7 @@ import { steps } from "../../constants/steps";
 import { Card, CardContent } from "../ui/Card";
 import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import Button from "../ui/Button";
-import CustomLoader from "../ui/CustomLoader";
+import BookLoader from "../ui/BookLoader";
 import { createProfile } from "../../services/profileService";
 import { useNavigate } from "react-router-dom";
 
@@ -172,7 +172,7 @@ function StudentProfile() {
         </div>
 
         {isSubmitting ? (
-          <CustomLoader />
+          <BookLoader label="Setting up your profile" />
         ) : (
           <Card className="bg-white shadow-2xl rounded-3xl overflow-hidden">
             <CardContent className="p-8">

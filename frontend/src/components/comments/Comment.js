@@ -30,6 +30,7 @@ export function Comment({
   onDeleteComment,
   onEditReply,
   onDeleteReply,
+  onToggleLike,
   depth = 0,
   // Signed-in user's display info from the parent. When given, the comment
   // doesn't fetch the profile itself (one request per comment before).
@@ -80,6 +81,13 @@ export function Comment({
 
     fetchCurrentUser();
   }, [viewer]);
+
+  const [liking, setLiking] = useState(false);
+  const handleLike = async () => {
+    setLiking(true);
+    await onToggleLike(comment._id);
+    setLiking(false);
+  };
 
   const isAuthor = currentUserId === comment.user_id;
   const isReply = depth > 0;
@@ -241,9 +249,13 @@ export function Comment({
               <Button
                 variant="ghost"
                 size="sm"
-                className="rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                onClick={handleLike}
+                disabled={liking}
+                aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+                aria-pressed={Boolean(comment.liked)}
+                className={`rounded-full hover:bg-gray-100 ${comment.liked ? "text-red-500 hover:text-red-600" : "text-gray-500 hover:text-gray-700"}`}
               >
-                <Heart className="h-4 w-4 mr-1.5" />
+                <Heart className={`h-4 w-4 mr-1.5 ${comment.liked ? "fill-current" : ""}`} />
                 <span className="text-sm">{comment.likes || 0}</span>
               </Button>
 
@@ -349,6 +361,7 @@ export function Comment({
                       onDeleteComment={onDeleteComment}
                       onEditReply={onEditReply}
                       onDeleteReply={onDeleteReply}
+                      onToggleLike={onToggleLike}
                       depth={depth + 1}
                       viewer={viewer}
                     />

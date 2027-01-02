@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.comment import Comment
 from routes.post import visible_post
+from utils.blocks import blocked_ids
 from utils.cleanup import delete_comments
 from utils.helpers import serialize_mongo_doc, get_user_id
 
@@ -20,6 +21,15 @@ def _content_error(data):
         "success": False,
         "error": f"Comments must be 1 to {MAX_COMMENT_LENGTH} characters",
     }), 400
+
+
+def _can_answer(comment, user_id):
+    """Whether the user may reply to or like this comment."""
+    return bool(
+        comment
+        and visible_post(comment["post_id"], user_id)
+        and ObjectId(comment["user_id"]) not in blocked_ids(current_app.db, user_id)
+    )
 
 
 def _mark_liked_comments(comment_model, comments, user_id):
@@ -64,7 +74,8 @@ def get_comments(post_id):
             post_id,
             page=page,
             per_page=per_page,
-            sort_by=sort_by
+            sort_by=sort_by,
+            hidden_users=blocked_ids(current_app.db, user_id),
         )
 
         current_app.logger.debug(f"Found {len(comments)} comments")
@@ -193,7 +204,7 @@ def create_reply(comment_id):
         comment_model = Comment(current_app.db, current_app.supabase)
         parent_comment = comment_model.find_by_id(comment_id)
 
-        if not parent_comment or not visible_post(parent_comment["post_id"], user_id):
+        if not _can_answer(parent_comment, user_id):
             return jsonify({
                 "success": False,
                 "error": "Parent comment not found"
@@ -337,7 +348,7 @@ def toggle_like(comment_id):
         current_app.logger.debug(f"Toggling like for comment/reply: {comment_id}")
         comment_model = Comment(current_app.db, current_app.supabase)
         comment = comment_model.find_by_id(comment_id)
-        if not comment or not visible_post(comment["post_id"], user_id):
+        if not _can_answer(comment, user_id):
             return jsonify({"success": False, "error": "Comment not found"}), 404
         success, message = comment_model.toggle_like(comment_id, user_id)
 
@@ -347,9 +358,14 @@ def toggle_like(comment_id):
                 "error": message
             }), 400
 
+        comment = comment_model.find_by_id(comment_id) or {}
         return jsonify({
             "success": True,
-            "message": message
+            "message": message,
+            "data": {
+                "liked": comment_id in comment_model.get_user_comment_likes(user_id, [comment_id]),
+                "likes": comment.get("likes", 0),
+            },
         })
 
     except Exception as e:

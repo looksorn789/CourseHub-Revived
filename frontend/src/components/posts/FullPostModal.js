@@ -8,6 +8,7 @@ import {
 import { Avatar, AvatarImage, AvatarFallback } from "../ui/Avatar";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
+import BookLoader from "../ui/BookLoader";
 import ScrollArea from "../ui/ScrollArea";
 import { Separator } from "../ui/Separator";
 import { formatDistanceToNow } from "date-fns";
@@ -140,7 +141,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
 
       setComments((prev) =>
         prev.map((comment) =>
-          comment._id === commentId ? response.data : comment,
+          comment._id === commentId ? { ...comment, ...response.data } : comment,
         ),
       );
 
@@ -205,7 +206,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
           if (comment.replies && comment.replies.length > 0) {
             const updatedReplies = comment.replies.map((reply) => {
               if (reply._id === replyId) {
-                return response.data;
+                return { ...reply, ...response.data };
               }
               return reply;
             });
@@ -222,6 +223,18 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
     } catch (error) {
       console.error("Error updating reply:", error);
       toast.error("Failed to update reply");
+    }
+  };
+
+  const handleToggleLike = async (commentId) => {
+    try {
+      const { data } = await CommentService.toggleLike(commentId);
+      const update = (c) => (c._id === commentId ? { ...c, ...data } : c);
+      setComments((prev) =>
+        prev.map((comment) => ({ ...update(comment), replies: (comment.replies || []).map(update) })),
+      );
+    } catch (error) {
+      toast.error(error.message || "Failed to like comment");
     }
   };
 
@@ -380,20 +393,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                 </h2>
 
                 {loading ? (
-                  <div className="space-y-6">
-                    {Array.from({ length: 3 }, (_, index) => (
-                      <div
-                        key={`skeleton-${index}`}
-                        className="animate-pulse flex gap-4"
-                      >
-                        <div className="h-10 w-10 bg-gray-200 rounded-full" />
-                        <div className="flex-1 space-y-3">
-                          <div className="h-4 bg-gray-200 rounded w-1/4" />
-                          <div className="h-4 bg-gray-200 rounded w-3/4" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <BookLoader className="py-8" />
                 ) : comments.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-green-200 bg-green-50/50 px-6 py-10 text-center">
                     <p className="text-base font-semibold text-gray-800">No comments yet</p>
@@ -414,6 +414,7 @@ export function FullPostModal({ post, isOpen, onClose, currentUserId }) {
                           onDeleteComment={handleDeleteComment}
                           onEditReply={handleEditReply}
                           onDeleteReply={handleDeleteReply}
+                          onToggleLike={handleToggleLike}
                           viewer={currentUser.name ? currentUser : null}
                         />
                       ) : (

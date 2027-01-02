@@ -4,6 +4,11 @@ import api from "./api";
 // Giving up sooner shows an error even though the account gets created.
 const AUTH_TIMEOUT = { timeout: 90000 };
 
+/** Start waking the backend before it's needed. Nothing depends on the answer. */
+export const wakeServer = () => {
+  api.get("/api/health", AUTH_TIMEOUT).catch(() => {});
+};
+
 export const signup = async (userData) => {
   try {
     const response = await api.post("/api/auth/signup", userData, AUTH_TIMEOUT);

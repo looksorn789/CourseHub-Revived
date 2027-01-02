@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.user import UserModel
+from utils.blocks import blocked_ids
 from utils.helpers import get_user_id, serialize_mongo_doc
 from utils.privacy import (
     clean_settings,
@@ -114,7 +115,7 @@ def get_user_profile():
 def _profile_response(user):
     """Someone's profile, limited to what the signed-in user may see."""
     viewer_id = get_user_id(get_jwt_identity())
-    if not user or not viewer_id:
+    if not user or not viewer_id or user["_id"] in blocked_ids(current_app.db, viewer_id):
         return jsonify({"error": "User not found"}), 404
     return jsonify({
         "_id": str(user["_id"]),
@@ -234,7 +235,7 @@ def search_users():
             return jsonify({"success": False, "error": "User not found"}), 404
         db = current_app.db
         friends = friend_ids(db, viewer_id)
-        found = db["users"].find(people_search_query(query, viewer_id, friends)).limit(20)
+        found = db["users"].find(people_search_query(query, viewer_id, friends, blocked_ids(db, viewer_id))).limit(20)
         return jsonify({
             "success": True,
             "data": serialize_mongo_doc([person(user, viewer_id, friends) for user in found])

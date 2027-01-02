@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Award, BadgeCheck, Calendar as CalendarIcon, GraduationCap, MessageSquare, Pencil, School, Sparkles, Users } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Award, BadgeCheck, Calendar as CalendarIcon, GraduationCap, MessageSquare, Pencil, School, Sparkles, UserX, Users } from "lucide-react";
 import { getUserByUsername } from "../../services/profileService";
 import { getFriendshipStatus } from "../../services/friendsService";
 import PostService from "../../services/postService";
 import { avatarDataUrl } from "../../utils/avatarUtils";
 import { openChatWith } from "../../services/chatService";
 import PostStream, { PER_PAGE } from "../posts/PostStream";
+import BlockUserDialog from "../ui/BlockUserDialog";
 import FriendButton from "./FriendButton";
-import ProfileSkeleton from "./ProfileSkeleton";
+import BookLoader from "../ui/BookLoader";
 
 function Pill({ icon: Icon, children }) {
   return (
@@ -49,6 +50,8 @@ const asList = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
 /** /profile/:username - anyone's profile, including your own. */
 export default function ProfileView() {
   const { username } = useParams();
+  const navigate = useNavigate();
+  const [blockOpen, setBlockOpen] = useState(false);
   const [userData, setUserData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -86,7 +89,7 @@ export default function ProfileView() {
     [userId],
   );
 
-  if (isLoading) return <ProfileSkeleton />;
+  if (isLoading) return <BookLoader className="min-h-[60vh]" />;
   if (error || !userData) {
     return (
       <div className="px-4 py-24 text-center">
@@ -153,6 +156,21 @@ export default function ProfileView() {
                       <MessageSquare className="mr-2 h-4 w-4" />
                       Message
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setBlockOpen(true)}
+                      className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:border-red-200 hover:text-red-700"
+                    >
+                      <UserX className="mr-2 h-4 w-4" />
+                      Block
+                    </button>
+                    <BlockUserDialog
+                      userId={userData._id}
+                      name={name}
+                      open={blockOpen}
+                      onOpenChange={setBlockOpen}
+                      onBlocked={() => navigate("/home")}
+                    />
                   </>
                 )}
               </div>

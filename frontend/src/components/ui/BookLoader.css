@@ -1,0 +1,50 @@
+/* Quick loads finish before it shows, so it never just flashes by. */
+.book-loader {
+  animation: book-loader-in 0.3s 0.25s ease-out both;
+}
+.book-loader path {
+  fill: rgb(var(--bg-white));
+  stroke: #1f6b3d;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.book-loader path[fill="none"] {
+  fill: none;
+}
+.dark .book-loader path {
+  stroke: #9fd3b1;
+}
+/* A page swings from right to left around the spine, again and again. */
+.book-loader-page {
+  transform-box: view-box;
+  transform-origin: 400px 262px;
+  animation: book-loader-turn 2.4s infinite both;
+}
+.book-loader-page + .book-loader-page {
+  animation-delay: 1.2s;
+}
+@keyframes book-loader-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes book-loader-turn {
+  0% {
+    transform: scaleX(1) skewY(0deg);
+    animation-timing-function: ease-in;
+  }
+  35% {
+    transform: scaleX(0) skewY(-24deg);
+    animation-timing-function: ease-out;
+  }
+  70%,
+  100% {
+    transform: scaleX(-1) skewY(0deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-loader-page {
+    animation: none;
+  }
+}

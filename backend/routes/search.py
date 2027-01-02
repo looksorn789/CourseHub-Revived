@@ -8,6 +8,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from models.forum import ForumStatus, ForumVisibility
 from models.post import Post
+from utils.blocks import blocked_ids
 from utils.cache import hidden_forums as hidden_forums_cache
 from utils.helpers import get_user_id, serialize_mongo_doc
 from utils.privacy import findable_query, friend_ids, people_search_query, person
@@ -62,11 +63,12 @@ def suggestions():
             return jsonify({"success": False, "error": "User not found"}), 404
         db = current_app.db
         friends = friend_ids(db, user_id)
+        blocked = blocked_ids(db, user_id)
         results = _run_parallel(
             people=lambda: [
                 person(u, user_id, friends)
                 for u in db["users"].find(
-                    {"$and": [findable_query(user_id, friends), {"_id": {"$ne": ObjectId(user_id)}}]}, USER_FIELDS
+                    {"$and": [findable_query(user_id, friends, blocked), {"_id": {"$ne": ObjectId(user_id)}}]}, USER_FIELDS
                 ).sort("created_at", -1).limit(6)
             ],
             channels=lambda: list(
@@ -100,12 +102,14 @@ def search():
         pattern = {"$regex": re.escape(query_text), "$options": "i"}
         post_model = Post(db, current_app.supabase)
         friends = friend_ids(db, user_id)
+        blocked = blocked_ids(db, user_id)
 
         def find_posts():
             hidden = hidden_forum_ids(db, user_id)
             posts, _ = post_model.list_posts_with_authors(
                 {
                     "forum_id": {"$nin": hidden},
+                    "user_id": {"$nin": list(blocked)},
                     "$or": [{"title": pattern}, {"content": pattern}, {"tags": pattern}],
                 },
                 per_page=limit,
@@ -118,7 +122,7 @@ def search():
         results = _run_parallel(
             people=lambda: [
                 person(u, user_id, friends)
-                for u in db["users"].find(people_search_query(query_text, user_id, friends), USER_FIELDS)
+                for u in db["users"].find(people_search_query(query_text, user_id, friends, blocked), USER_FIELDS)
                 .sort("created_at", -1).limit(limit)
             ],
             channels=lambda: list(

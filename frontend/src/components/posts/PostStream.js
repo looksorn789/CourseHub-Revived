@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
+import BookLoader from "../ui/BookLoader";
 import { Post } from "./Post";
 import { FullPostModal } from "./FullPostModal";
 import { applyPostImageChanges } from "./PostImages";
@@ -13,23 +14,6 @@ import { getCached, invalidateCached, setCached } from "../../utils/queryCache";
 
 const PER_PAGE = 20;
 export { PER_PAGE };
-
-function FeedSkeleton() {
-  return (
-    <div className="space-y-4" aria-label="Loading your feed">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="animate-pulse rounded-2xl border border-gray-100 bg-white p-6">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-gray-200" />
-            <div className="h-4 w-40 rounded bg-gray-200" />
-          </div>
-          <div className="mb-2 h-5 w-2/3 rounded bg-gray-200" />
-          <div className="h-4 w-full rounded bg-gray-100" />
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /**
  * A paginated list of post cards with the full post view, edit/delete for
@@ -167,11 +151,13 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
     toast.success("Post deleted");
   };
 
+  const handleAuthorBlocked = (authorId) => setPosts((prev) => prev.filter((p) => p.author.id !== authorId));
+
   if (loading) {
     return (
       <div className="px-4 py-6 sm:py-8">
         {header}
-        <FeedSkeleton />
+        <BookLoader />
       </div>
     );
   }
@@ -198,6 +184,7 @@ export default function PostStream({ loadPage: fetchPage, empty = null, header =
             onClick={() => setSelectedPost(post)}
             onEdit={handleEditPost}
             onDelete={handleDeletePost}
+            onAuthorBlocked={handleAuthorBlocked}
             currentUserId={currentUserId}
           />
         ))}

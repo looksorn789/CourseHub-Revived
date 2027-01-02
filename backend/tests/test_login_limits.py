@@ -104,3 +104,7 @@ def test_five_code_emails_an_hour(client, db, pending):
         statuses.append(resend(client))
     assert statuses == [200] * 5 + [429]
     assert len(pending) == 5
+
+
+def test_waking_the_server_needs_no_account(client):
+    assert client.get("/api/health").status_code == 204

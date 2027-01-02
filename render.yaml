@@ -42,7 +42,7 @@ services:
       # CourseAi; it stays switched off while this is empty.
       - key: ANTHROPIC_API_KEY
         sync: false
-      - key: AI_INQUIRY_EMAIL # gets the requests for more AI credits
+      - key: AI_INQUIRY_EMAIL # gets the requests for more AI credits, and reported posts
         sync: false
 
   - type: web

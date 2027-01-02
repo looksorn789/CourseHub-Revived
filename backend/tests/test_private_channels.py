@@ -17,7 +17,8 @@ def channels(db, users):
              "creator_id": "someone-else", "members": members}
         ).inserted_id
         post = db.posts.insert_one({"forum_id": forum, "title": f"{kind} post"}).inserted_id
-        comment = db.threads.insert_one({"post_id": post, "status": "active", "parent_id": None}).inserted_id
+        comment = db.threads.insert_one({
+            "post_id": post, "user_id": ObjectId(users["ann"]), "status": "active", "parent_id": None}).inserted_id
         ids[kind] = {"forum": str(forum), "post": str(post), "comment": str(comment)}
     return ids
 

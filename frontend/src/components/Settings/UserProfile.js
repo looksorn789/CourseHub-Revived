@@ -17,7 +17,9 @@ import { GRAD_FROM_YEAR, GRAD_TO_YEAR, graduationStatus } from "../../utils/grad
 import AvatarPicker from "../Profile/AvatarPicker";
 import ResetPasswordDialog from "./ResetPasswordDialog";
 import DeleteAccountDialog from "./DeleteAccountDialog";
+import BookLoader from "../ui/BookLoader";
 import PrivacySettings from "./PrivacySettings";
+import BlockedPeople from "./BlockedPeople";
 import { getUserProfile, saveUserProfile } from "../../services/profileService";
 
 function UserProfile() {
@@ -195,7 +197,7 @@ function UserProfile() {
   const avatarChanged =
     avatarConfig?.style !== savedAvatar?.style || avatarConfig?.seed !== savedAvatar?.seed;
 
-  if (isLoading) return <div>Loading...</div>;
+  if (isLoading) return <BookLoader className="min-h-[60vh]" />;
   if (error) return <div className="text-red-500">Error: {error}</div>;
 
   return (
@@ -607,6 +609,7 @@ function UserProfile() {
             </CardContent>
           </Card>
           {privacy && <PrivacySettings initial={privacy} />}
+          <BlockedPeople />
           <DeleteAccountDialog email={userData.profile.email} />
         </div>
       </div>

@@ -9,8 +9,8 @@ and in its tests before changing the code.
    from the message or the model.
 2. **Look, don't touch.** CourseAi can't create, change or delete anything. It
    only has the tools listed in the tests.
-3. **It sees what the user sees, or less.** No private channels they aren't in
-   and no hidden profile details. Email, GPA and chat messages are off limits,
+3. **It sees what the user sees, or less.** No private channels they aren't in,
+   no hidden profile details and nobody they blocked or who blocked them. Email, GPA and chat messages are off limits,
    even the user's own.
 4. **It stays inside CourseHub.** No web search, no running code, no outside
    links. It can only offer buttons to CourseHub pages, and the user presses them.

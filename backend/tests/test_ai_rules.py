@@ -506,7 +506,7 @@ def test_guides_never_press_a_button_that_saves():
     assert pressed == {
         "nav-home", "nav-explore", "nav-friends", "nav-settings", "channel-new", "channel-next", "channel-category",
         "channel-category-option", "channel-card", "post-new", "post-discussion", "friends-find", "chat-open",
-        "chat-new", "profile-edit", "nav-profile", "nav-saved", "nav-help", "post-own-menu", "post-edit",
+        "chat-new", "profile-edit", "nav-profile", "nav-saved", "nav-help", "post-own-menu", "post-menu", "post-edit",
         "post-comments", "post-share", "search-open", "tag-link", "channel-own", "channel-edit", "friends-requests",
         "avatar-open", "avatar-shuffle", "notifications-open"}
     assert not pressed & set(GUIDES["neverPress"])

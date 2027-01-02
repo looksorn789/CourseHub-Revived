@@ -18,24 +18,9 @@ import { getCached, invalidateCached, setCached } from '../../utils/queryCache';
 import { ChannelImageHoverEdit, DEFAULT_CHANNEL_BANNER, DEFAULT_CHANNEL_ICON } from './ChannelImagePicker';
 import { forumService } from '../../services/forumService';
 import PostService from '../../services/postService';
+import BookLoader from '../ui/BookLoader';
 import { getUserProfile } from '../../services/profileService';
 import { generateAvatarSvg } from '../../utils/avatarUtils';
-
-
-const LoadingState = () => (
-  <div className="max-w-7xl mx-auto px-4 py-8">
-    <div className="animate-pulse">
-      <div className="w-full h-60 sm:h-72 lg:h-80 bg-gray-200 rounded-3xl mb-16"></div>
-      <div className="flex justify-between items-center mb-8">
-        <div className="flex items-center space-x-4">
-          <div className="h-20 w-20 shrink-0 sm:h-36 sm:w-36 bg-gray-200 rounded-full"></div>
-          <div className="h-8 w-40 sm:w-64 bg-gray-200 rounded"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
-
 
 
 export function ChannelProfile() {
@@ -411,7 +396,7 @@ export function ChannelProfile() {
     }
   };
 
-  if (loading) return <LoadingState />;
+  if (loading) return <BookLoader className="min-h-[60vh]" />;
   if (error) {
     return (
       <div className="px-4 py-24 text-center">
@@ -571,20 +556,7 @@ export function ChannelProfile() {
             </Button>
           </div>
           
-          {postsLoading && (
-            <div className="space-y-4" aria-label="Loading posts">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="animate-pulse rounded-2xl border border-gray-100 bg-white p-6">
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-gray-200" />
-                    <div className="h-4 w-32 rounded bg-gray-200" />
-                  </div>
-                  <div className="mb-2 h-5 w-2/3 rounded bg-gray-200" />
-                  <div className="h-4 w-full rounded bg-gray-100" />
-                </div>
-              ))}
-            </div>
-          )}
+          {postsLoading && <BookLoader className="py-12" />}
           {!postsLoading && channelPosts.length === 0 && (
             <div className="rounded-2xl border border-dashed border-green-200 bg-green-50/50 px-6 py-10 text-center">
               <p className="font-semibold text-gray-800">No posts yet</p>
@@ -600,6 +572,7 @@ export function ChannelProfile() {
                 showChannelHash={false}
                 onEdit={handleEditPost}
                 onDelete={handleDeletePost}
+                onAuthorBlocked={(authorId) => setChannelPosts((prev) => prev.filter((p) => p.author.id !== authorId))}
                 currentUserId={currentUserId}
               />
             ))}

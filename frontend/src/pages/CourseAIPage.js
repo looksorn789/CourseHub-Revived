@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, HelpCircle, Loader2, Mic, MicOff, Play, Send, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { MainLayout } from "../components/layout/MainLayout";
+import BookLoader from "../components/ui/BookLoader";
 import { useAssistant } from "../context/AssistantContext";
 import { GUIDES } from "../utils/guideRunner";
 
@@ -149,7 +150,7 @@ function CourseAIPage() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
-          {turns === null && <Loader2 aria-label="Loading" className="mx-auto mt-16 h-6 w-6 animate-spin text-green-600" />}
+          {turns === null && <BookLoader />}
           {empty && (
             <div className="mx-auto max-w-md py-10 text-center">
               <p className="text-lg font-semibold text-gray-900">

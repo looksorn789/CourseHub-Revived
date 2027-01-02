@@ -22,7 +22,7 @@ function TagPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">#{tag}</h1>
         <p className="text-sm text-gray-500">
-          {total === null ? "Loading posts…" : `${total} post${total === 1 ? "" : "s"} tagged #${tag}`}
+          {total === null ? "Posts with this tag" : `${total} post${total === 1 ? "" : "s"} tagged #${tag}`}
         </p>
       </div>
     </div>

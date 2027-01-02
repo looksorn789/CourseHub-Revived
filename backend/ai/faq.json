@@ -19,6 +19,10 @@
         "a": "On the Sign In page choose “Forgot your password?”, enter your email, and follow the link we send you to set a new one."
       },
       {
+        "q": "How do I change my password while signed in?",
+        "a": "Open Settings and press Reset Password. We email you a link; open it to choose a new password."
+      },
+      {
         "q": "What can CourseAi do?",
         "a": "CourseAi answers questions about CourseHub, finds channels, posts and people, and helps you study. It can only see what you can see, and it can't see chat messages or change anything. Your chat with it is deleted after a day without use, or when you press Clear chat."
       },
@@ -81,6 +85,10 @@
         "a": "Click any tag to see every post with that tag across all channels. Popular Tags on your dashboard shows the most used ones."
       },
       {
+        "q": "How do I like a comment?",
+        "a": "Open the post and press the heart under the comment. Press it again to take your like back."
+      },
+      {
         "q": "What shows up in my Home feed?",
         "a": "Posts from channels you've joined, posts from your friends, and your own posts, newest first."
       }
@@ -126,6 +134,18 @@
       {
         "q": "Can I hide my profile information?",
         "a": "Yes. Under Privacy in Settings, choose whether everyone, only friends or only you can see your bio, education, interests and number of friends. You can also turn off showing up in search. Your email and GPA are never shown to anyone else."
+      },
+      {
+        "q": "How do I report a post?",
+        "a": "Open the ••• menu on the post, choose Report, pick a reason and send it. We get the post by email and look at it. The author isn't told who reported it."
+      },
+      {
+        "q": "How do I block someone?",
+        "a": "Open the ••• menu on one of their posts and choose Block User, or press Block on their profile. You won't see each other's posts, comments or profiles, you can't message each other, and you're no longer friends. You both stay in group chats you share. They aren't told."
+      },
+      {
+        "q": "How do I unblock someone?",
+        "a": "Open Settings and find Blocked people, then press Unblock. You won't be friends again automatically."
       },
       {
         "q": "How do I delete my account?",

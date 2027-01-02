@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Dict, Optional, Tuple, List
+from typing import Dict, Iterable, Optional, Tuple, List
 from bson import ObjectId
 from flask import current_app
 import bleach
@@ -249,10 +249,12 @@ class Comment:
         post_id: str,
         page: int = 1,
         per_page: int = 20,
-        sort_by: str = "recent"
+        sort_by: str = "recent",
+        hidden_users: Iterable[ObjectId] = (),
     ) -> Tuple[List[Dict], int]:
-        """Get paginated comments with their replies"""
+        """Get paginated comments with their replies, without those by hidden_users"""
         try:
+            author = {"$nin": list(hidden_users)}
             #  sort configuration
             sort_config = {
                 "recent": {"created_at": -1},
@@ -264,6 +266,7 @@ class Comment:
                 # Match top-level comments
                 {"$match": {
                     "post_id": ObjectId(post_id),
+                    "user_id": author,
                     "parent_id": None,
                     "status": CommentStatus.ACTIVE.value
                 }},
@@ -279,6 +282,7 @@ class Comment:
                     "pipeline": [
                         {"$match": {
                             "$expr": {"$eq": ["$parent_id", "$$comment_id"]},
+                            "user_id": author,
                             "status": CommentStatus.ACTIVE.value
                         }},
                         {"$sort": {"created_at": 1}},
@@ -336,6 +340,7 @@ class Comment:
             # Get total count
             total = self.collection.count_documents({
                 "post_id": ObjectId(post_id),
+                "user_id": author,
                 "parent_id": None,
                 "status": CommentStatus.ACTIVE.value
             })

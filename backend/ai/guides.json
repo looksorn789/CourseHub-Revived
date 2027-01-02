@@ -1,5 +1,5 @@
 {
-  "neverPress": ["channel-create", "channel-join", "post-create", "friend-add", "profile-save", "channel-leave", "channel-pin", "channel-save", "comment-send", "post-react", "post-save", "post-delete", "share-copy", "share-chat", "request-accept", "friend-remove", "avatar-use", "nav-dark-mode", "notifications-mute"],
+  "neverPress": ["channel-create", "channel-join", "post-create", "friend-add", "profile-save", "channel-leave", "channel-pin", "channel-save", "comment-send", "post-react", "post-save", "post-delete", "post-report", "post-block", "share-copy", "share-chat", "request-accept", "friend-remove", "avatar-use", "nav-dark-mode", "notifications-mute"],
   "guides": {
     "create_channel": {
       "title": "Create a channel",
@@ -105,6 +105,22 @@
       "steps": [
         {"press": "nav-home", "say": "Let's pick a post from Home."},
         {"point": "post-react", "missing": "Your Home feed has no posts yet. Join a channel first, then try this again.", "say": "Press React to leave a heart. With a mouse, rest on it to choose another emoji. On a touch screen, one tap shows them all. I'll leave that to you."}
+      ]
+    },
+    "report_post": {
+      "title": "Report a post",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"press": "post-menu", "missing": "Your Home feed has no posts by other people yet. Join a channel first, then try this again.", "say": "Press the three dots on the post."},
+        {"point": "post-report", "say": "Press Report, pick a reason and send it. I'll leave that to you."}
+      ]
+    },
+    "block_someone": {
+      "title": "Block someone",
+      "steps": [
+        {"press": "nav-home", "say": "Let's pick a post from Home."},
+        {"press": "post-menu", "missing": "Your Home feed has no posts by other people yet. Join a channel first, then try this again.", "say": "Press the three dots on the post."},
+        {"point": "post-block", "say": "Press Block User. It asks you to confirm first, and you can unblock them in Settings. I'll leave that to you."}
       ]
     },
     "save_post": {

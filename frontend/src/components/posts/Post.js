@@ -21,7 +21,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "../ui/DropdownMenu";
 import { PostImageGrid } from "./PostImages";
 import { channelPathFor } from "../../utils/postTransform";
@@ -31,6 +30,8 @@ import { PostModal } from "./PostModal";
 import { DeletePostConfirmation } from "./DeletePostConfirmation";
 import ReactionBar from "./ReactionBar";
 import SaveButton from "./SaveButton";
+import ReportDialog from "./ReportDialog";
+import BlockUserDialog from "../ui/BlockUserDialog";
 
 export function Post({
   post,
@@ -38,12 +39,15 @@ export function Post({
   showChannelHash = true,
   onEdit,
   onDelete,
+  onAuthorBlocked,
   currentUserId,
 }) {
   const navigate = useNavigate();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
   const isAuthor = currentUserId === post.author.id;
   // Stable object so the edit dialog doesn't reset (and drop picked photos)
   // whenever this card re-renders.
@@ -159,7 +163,7 @@ export function Post({
                   variant="ghost"
                   size="icon"
                   className="rounded-full"
-                  data-guide={isAuthor ? "post-own-menu" : undefined}
+                  data-guide={isAuthor ? "post-own-menu" : "post-menu"}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <span className="sr-only">Open menu</span>
@@ -167,7 +171,7 @@ export function Post({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
-                {isAuthor && (
+                {isAuthor ? (
                   <>
                     <DropdownMenuItem
                       onClick={handleEdit}
@@ -193,17 +197,35 @@ export function Post({
                         }
                       />
                     </div>
-                    <DropdownMenuSeparator />
+                  </>
+                ) : (
+                  <>
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setReportOpen(true);
+                      }}
+                      data-guide="post-report"
+                      className="flex items-center text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                    >
+                      <Flag className="h-4 w-4 mr-2" />
+                      Report
+                    </DropdownMenuItem>
+                    {post.author.id && (
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setBlockOpen(true);
+                        }}
+                        data-guide="post-block"
+                        className="flex items-center text-gray-600 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
+                      >
+                        <UserX className="h-4 w-4 mr-2" />
+                        Block User
+                      </DropdownMenuItem>
+                    )}
                   </>
                 )}
-                <DropdownMenuItem className="flex items-center text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer">
-                  <Flag className="h-4 w-4 mr-2" />
-                  Report
-                </DropdownMenuItem>
-                <DropdownMenuItem className="flex items-center text-gray-600 hover:text-gray-700 hover:bg-gray-100 cursor-pointer">
-                  <UserX className="h-4 w-4 mr-2" />
-                  Block User
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -279,6 +301,14 @@ export function Post({
       </Card>
       {/* Outside the Card so clicks in the dialog don't open the post. */}
       <ShareModal post={post} open={shareOpen} onOpenChange={setShareOpen} />
+      <ReportDialog postId={post.id} open={reportOpen} onOpenChange={setReportOpen} />
+      <BlockUserDialog
+        userId={post.author.id}
+        name={post.author.name}
+        open={blockOpen}
+        onOpenChange={setBlockOpen}
+        onBlocked={() => onAuthorBlocked?.(post.author.id)}
+      />
       <PostModal
         isOpen={isEditMode}
         onClose={() => setIsEditMode(false)}
