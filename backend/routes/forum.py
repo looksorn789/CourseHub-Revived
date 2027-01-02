@@ -10,12 +10,12 @@ from pymongo import WriteConcern
 from models.forum import Forum, ForumRole, ForumStatus, ForumVisibility, ForumCategory
 from models.user import UserModel
 from routes.search import visible_forums_query
-import bleach
 from utils.cleanup import delete_channel, sync_channel_shares
 from utils.helpers import get_user_id
 from utils.cache import hidden_forums as hidden_forums_cache
 from utils.cache import popular_tags as popular_tags_cache
 from utils.storage import CHANNEL_IMAGE_BUCKET, read_image_upload, remove_images, upload_image
+from utils.text import plain_line, plain_text
 
 
 forum_bp = Blueprint("forum_bp", __name__)
@@ -32,10 +32,6 @@ VALID_TAGS = [
     "career",
 ]
 
-
-def sanitize_input(data: str) -> str:
-    """Sanitize user input to prevent XSS"""
-    return bleach.clean(data)
 
 def validate_forum_access(
     forum_id: str, user_id: str, required_role: Optional[str] = None
@@ -373,11 +369,11 @@ def create_forum():
         # Clean data
         try:
             forum_data = {
-                "name": bleach.clean(str(data.get("name", "")).strip()),
-                "description": bleach.clean(str(data.get("description", "")).strip()),
+                "name": plain_line(data.get("name", "")),
+                "description": plain_text(data.get("description", "")),
                 "category": str(data.get("category", "")).strip(),
                 "tags": [
-                    bleach.clean(str(tag)).strip().lower()
+                    plain_line(tag).lower()
                     for tag in data.get("tags", [])
                     if tag
                 ],
@@ -386,7 +382,7 @@ def create_forum():
             }
 
             if "rules" in data and data["rules"] is not None:
-                forum_data["rules"] = bleach.clean(str(data["rules"]))
+                forum_data["rules"] = plain_text(data["rules"])
 
             current_app.logger.debug(f"Cleaned data: {forum_data}")
 
@@ -528,21 +524,19 @@ def update_forum(forum_id):  # pylint: disable=too-many-branches
         update_data = {}
         try:
             if "name" in data:
-                update_data["name"] = bleach.clean(str(data["name"]).strip())
+                update_data["name"] = plain_line(data["name"])
             if "description" in data:
-                update_data["description"] = bleach.clean(
-                    str(data["description"]).strip()
-                )
+                update_data["description"] = plain_text(data["description"])
             if "tags" in data:
                 update_data["tags"] = [
-                    bleach.clean(str(tag)).strip().lower()
+                    plain_line(tag).lower()
                     for tag in data["tags"]
                     if tag and len(str(tag).strip()) > 0
                 ]
             if "visibility" in data:
                 update_data["visibility"] = str(data["visibility"]).strip().lower()
             if "rules" in data:
-                update_data["rules"] = bleach.clean(str(data["rules"]))
+                update_data["rules"] = plain_text(data["rules"])
             if "category" in data:
                 update_data["category"] = str(data["category"]).strip()
             # Images only change through /images/<kind>: a URL typed in here could

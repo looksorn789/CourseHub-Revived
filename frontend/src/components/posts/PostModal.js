@@ -17,9 +17,8 @@ const TYPES = [
 
 // The server's rules.
 function titleProblem(title) {
-  if (title.length < 3 || title.length > 150) return "A title needs 3 to 150 characters.";
-  if (!/^[a-zA-Z0-9\s\-_.,!?'"()]+$/.test(title)) return "A title can only have letters, numbers and basic punctuation.";
-  return "";
+  const length = [...title].length; // an emoji counts as one, like on the server
+  return length < 3 || length > 150 ? "A title needs 3 to 150 characters." : "";
 }
 function contentProblem(content) {
   if (content.length < 10) return "Write at least 10 characters.";

@@ -6,6 +6,7 @@ from routes.post import visible_post
 from utils.blocks import blocked_ids
 from utils.cleanup import delete_comments
 from utils.helpers import serialize_mongo_doc, get_user_id
+from utils.text import plain_text
 
 comment_bp = Blueprint('comment_bp', __name__)
 
@@ -15,7 +16,7 @@ MAX_COMMENT_LENGTH = 5000
 def _content_error(data):
     """A 400 response if the comment's text is missing or too long, else None."""
     content = data.get("content")
-    if isinstance(content, str) and 0 < len(content.strip()) <= MAX_COMMENT_LENGTH:
+    if isinstance(content, str) and 0 < len(plain_text(content)) <= MAX_COMMENT_LENGTH:
         return None
     return jsonify({
         "success": False,

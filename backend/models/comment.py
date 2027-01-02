@@ -3,9 +3,9 @@ from enum import Enum
 from typing import Dict, Iterable, Optional, Tuple, List
 from bson import ObjectId
 from flask import current_app
-import bleach
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from utils.privacy import BASIC_FIELDS
+from utils.text import plain_text
 
 
 def basic_profile(user: Dict) -> Dict:
@@ -21,8 +21,6 @@ class CommentStatus(Enum):
 
 class Comment:
     _prepared_dbs = set()
-
-    ALLOWED_HTML_TAGS = ["p", "br", "strong", "em", "u", "code", "pre", "blockquote"]
 
     FIELDS = {
         "content": {
@@ -76,14 +74,6 @@ class Comment:
         except Exception as e:
             current_app.logger.error(f"Error setting up comment indexes: {str(e)}")
 
-    def _clean_content(self, content: str) -> str:
-        """Clean and sanitize comment content"""
-        return bleach.clean(
-            str(content).strip(),
-            tags=self.ALLOWED_HTML_TAGS,
-            strip=True
-        )
-
     def _prepare_comment_data(self, data: Dict) -> Dict:
         """Prepare comment data for insertion"""
         current_time = datetime.utcnow()
@@ -91,7 +81,7 @@ class Comment:
         comment_data = {
             "post_id": ObjectId(data["post_id"]),
             "user_id": ObjectId(data["user_id"]),
-            "content": self._clean_content(data["content"]),
+            "content": plain_text(data["content"]),
             "parent_id": ObjectId(data["parent_id"]) if data.get("parent_id") else None,
             "created_at": current_time.strftime('%Y-%m-%dT%H:%M:%S.%fZ'),
             "updated_at": current_time.strftime('%Y-%m-%dT%H:%M:%S.%fZ'),
@@ -386,7 +376,7 @@ class Comment:
 
                     current_time = datetime.utcnow()
                     update_data = {
-                        "content": self._clean_content(content),
+                        "content": plain_text(content),
                         "updated_at": current_time,
                         "metadata.edited": True,
                         "metadata.last_edited_at": current_time

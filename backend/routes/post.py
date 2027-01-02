@@ -3,7 +3,6 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify, current_app
 from bson import ObjectId
 from bson.errors import InvalidId
-import bleach
 from flask_jwt_extended import jwt_required, get_jwt_identity, verify_jwt_in_request
 from models.post import Post, PostType
 from models.post_reaction import REACTION_TYPES, PostReactions
@@ -16,6 +15,7 @@ from utils.blocks import hide_blocked
 from utils.cleanup import delete_posts, update_shares
 from utils.cache import popular_tags as popular_tags_cache
 from utils.helpers import serialize_mongo_doc, get_user_id
+from utils.text import plain_line, plain_text
 from utils.storage import POST_IMAGE_BUCKET, read_image_upload, remove_images, upload_image
 
 post_bp = Blueprint("post_bp", __name__)
@@ -45,14 +45,10 @@ def create_post(forum_id):
         post_data = {
             "forum_id": forum_id,
             "user_id": user_id,
-            "title": bleach.clean(str(data.get("title", "")).strip()),
-            "content": bleach.clean(
-                str(data.get("content", "")).strip(),
-                tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
-                strip=True
-            ),
+            "title": plain_line(data.get("title", "")),
+            "content": plain_text(data.get("content", "")),
             "type": str(data.get("type", "")).strip(),
-            "tags": [bleach.clean(tag) for tag in data.get("tags", [])][:5]
+            "tags": [t for t in map(plain_line, data.get("tags", [])) if t][:5]
         }
 
         # Create post
@@ -139,13 +135,9 @@ def clean_post_edit(data):
     """(fields to save, None) or (None, error)."""
     update_data = {}
     if "title" in data:
-        update_data["title"] = bleach.clean(str(data["title"]).strip())
+        update_data["title"] = plain_line(data["title"])
     if "content" in data:
-        update_data["content"] = bleach.clean(
-            str(data["content"]).strip(),
-            tags=["p", "br", "strong", "em", "u", "code", "pre", "blockquote"],
-            strip=True
-        )
+        update_data["content"] = plain_text(data["content"])
     if "type" in data:
         update_data["type"] = str(data["type"]).strip()
         if update_data["type"] not in [t.value for t in PostType]:
@@ -153,7 +145,7 @@ def clean_post_edit(data):
     if "tags" in data:
         if not isinstance(data["tags"], list):
             return None, "Tags must be a list"
-        update_data["tags"] = [bleach.clean(str(tag)) for tag in data["tags"]][:5]
+        update_data["tags"] = [t for t in map(plain_line, data["tags"]) if t][:5]
     return update_data, None
 
 
